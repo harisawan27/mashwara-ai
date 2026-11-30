@@ -63,6 +63,10 @@ export default function AgentStream({
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .replace(/^\s*\*?\*?Final Analysis:\*?\*?\s*/i, "")
     .trim();
+  const rebuttalMarker = /\n\s*\*\*Rebuttal \/ Final View:\*\*\s*/i;
+  const rebuttalMatch = rebuttalMarker.exec(displayText);
+  const independentText = rebuttalMatch ? displayText.slice(0, rebuttalMatch.index).trim() : displayText;
+  const rebuttalText = rebuttalMatch ? displayText.slice(rebuttalMatch.index + rebuttalMatch[0].length).trim() : "";
 
   // Extract vote/confidence from text as live fallback
   const voteMatch = displayText.match(/VOTE:\s*(YES|NO|DEFER|APPROVE|REJECT)/i);
@@ -228,10 +232,25 @@ export default function AgentStream({
           {/* Main analysis text */}
           <div
             ref={scrollRef}
-            className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed max-h-56 overflow-y-auto custom-scrollbar pr-1 rtl:pr-0 rtl:pl-1 prose prose-xs prose-slate dark:prose-invert max-w-none"
+            className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed max-h-72 overflow-y-auto custom-scrollbar pr-1 rtl:pr-0 rtl:pl-1"
           >
             {displayText ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{displayText}</ReactMarkdown>
+              <div className="space-y-3">
+                <section aria-label={t.canvas.independentPerspective}>
+                  <h4 className="mb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">{t.canvas.independentPerspective}</h4>
+                  <div className="prose prose-xs prose-slate max-w-none dark:prose-invert">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{independentText || displayText}</ReactMarkdown>
+                  </div>
+                </section>
+                {rebuttalText && (
+                  <section aria-label={t.canvas.rebuttalPerspective} className="border-s-2 border-blue-500/50 ps-3">
+                    <h4 className="mb-1 text-[10px] font-bold text-blue-700 dark:text-blue-300">{t.canvas.rebuttalPerspective}</h4>
+                    <div className="prose prose-xs prose-slate max-w-none dark:prose-invert">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{rebuttalText}</ReactMarkdown>
+                    </div>
+                  </section>
+                )}
+              </div>
             ) : thinking ? (
               <span className="text-slate-400 italic text-[11px]">{t.common.thinking}</span>
             ) : (

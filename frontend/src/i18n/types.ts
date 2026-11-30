@@ -156,7 +156,26 @@ export interface TranslationSchema {
     title: string;
     description: string;
     tutorialButton: string;
+    startCouncil: string;
+    stepsTitle: string;
+    steps: { title: string; description: string }[];
+    contextTitle: string;
+    contextDescription: string;
+    privacyTitle: string;
+    privacyDescription: string;
+    professionalNote: string;
+    examplesTitle: string;
     suggestedPrompts: string[];
+  };
+  onboarding: {
+    title: string;
+    description: string;
+    contextTitle: string;
+    contextDescription: string;
+    privacyTitle: string;
+    privacyDescription: string;
+    professionalNote: string;
+    close: string;
   };
   canvas: {
     boardMeeting: string;
@@ -191,6 +210,8 @@ export interface TranslationSchema {
     consultationStopped: string;
     agentFailed: string;
     consultationFailed: string;
+    independentPerspective: string;
+    rebuttalPerspective: string;
   };
   votes: {
     approve: string;

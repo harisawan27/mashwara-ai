@@ -121,7 +121,6 @@ export default function Dashboard() {
   };
   
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
-  const [hasSeenTutorial, setHasSeenTutorial] = useState(() => localStorage.getItem("hasSeenTutorial") === "true");
 
   const [isConveneBoardSelected, setIsConveneBoardSelected] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -381,8 +380,15 @@ export default function Dashboard() {
 
   const handleCloseTutorial = () => {
     setIsTutorialOpen(false);
-    setHasSeenTutorial(true);
-    localStorage.setItem("hasSeenTutorial", "true");
+  };
+
+  const focusCouncilComposer = (prompt?: string) => {
+    if (prompt !== undefined) setInput(prompt);
+    setIsConveneBoardSelected(true);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
+    });
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -881,42 +887,50 @@ export default function Dashboard() {
               </div>
             )}
             {messages.length === 0 && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center animate-fade-in px-1 min-[360px]:px-3 sm:px-4 py-4 sm:py-8">
-                <div className="inline-flex w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5 items-center justify-center mb-4 sm:mb-5 p-2.5 sm:p-3">
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-1 min-[360px]:px-3 sm:px-4 py-4 sm:py-7">
+                <div className="inline-flex w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5 items-center justify-center mb-3 p-2.5 sm:p-3">
                   <img src="/boardroom-ai.svg" alt="Mashwara AI Logo" className="w-full h-full object-contain drop-shadow-sm" />
                 </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-2">{t.emptyState.title}</h2>
-                <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto text-xs sm:text-sm leading-relaxed">
-                  {isRTL ? (
-                    <>
-                      <LocalizedBrand firstClassName="font-medium text-slate-600 dark:text-slate-400" aiClassName="text-[#2563EB] font-black" className="mx-1" /> آپ کے معاملے کو مختلف ماہرین کی نظر سے دیکھ کر آپ کو متوازن اور قابلِ عمل مشورہ دے گا۔
-                    </>
-                  ) : (
-                    t.emptyState.description
-                  )}
-                </p>
+                <div className="w-full max-w-3xl">
+                  <h2 className="mx-auto max-w-2xl text-xl font-bold leading-tight text-slate-900 sm:text-2xl dark:text-white">{t.emptyState.title}</h2>
+                  <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-400">{t.emptyState.description}</p>
 
-                {!hasSeenTutorial && (
-                  <button 
-                    onClick={() => setIsTutorialOpen(true)}
-                    className="mb-6 mx-auto max-w-full flex items-center justify-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 border border-blue-500/20 transition-all group font-medium text-[11px] min-[360px]:text-xs sm:text-sm leading-tight"
-                  >
-                    <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-md shadow-blue-500/30 group-hover:scale-110 transition-transform">
-                      <svg className="w-3.5 h-3.5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <span className="min-w-0 text-start leading-relaxed">{t.emptyState.tutorialButton}</span>
-                  </button>
-                )}
+                  <ol aria-label={t.emptyState.stepsTitle} className="mt-4 grid grid-cols-1 gap-2 text-start sm:grid-cols-3">
+                    {t.emptyState.steps.map((step, i) => (
+                      <li key={step.title} className="flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white/75 p-3 dark:border-white/[0.07] dark:bg-white/[0.025]">
+                        <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-xs font-bold text-blue-700 dark:text-blue-300">{i + 1}</span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold leading-snug text-slate-800 dark:text-slate-100">{step.title}</span>
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{step.description}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
 
-                <div className="flex flex-wrap gap-2 justify-center max-w-2xl mx-auto">
-                  {t.emptyState.suggestedPrompts.map((q, i) => (
-                    <button key={i} onClick={() => setInput(q)} className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:border-blue-500/50 hover:bg-blue-500/10 transition-all shadow-sm dark:shadow-none bg-white dark:bg-transparent">
-                      "{q}"
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onClick={() => focusCouncilComposer()} className="min-h-11 w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto dark:focus-visible:ring-offset-slate-950">
+                      {t.emptyState.startCouncil}
                     </button>
-                  ))}
+                    <button type="button" onClick={() => setIsTutorialOpen(true)} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.05]">
+                      {t.emptyState.tutorialButton}
+                    </button>
+                  </div>
+
+                  <h3 className="mt-5 text-xs font-semibold text-slate-700 dark:text-slate-300">{t.emptyState.examplesTitle}</h3>
+                  <div className="mt-2 flex flex-wrap justify-center gap-2">
+                    {t.emptyState.suggestedPrompts.map((q, i) => (
+                      <button key={i} type="button" onClick={() => focusCouncilComposer(q)} className="max-w-full rounded-full border border-slate-200 bg-white px-3.5 py-2 text-start text-xs leading-snug text-slate-600 shadow-sm hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:bg-transparent dark:text-slate-400 dark:hover:text-white dark:shadow-none">
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="mx-auto mt-3 max-w-2xl text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{t.emptyState.contextDescription}</p>
+                  <details className="mx-auto mt-2 max-w-2xl text-start">
+                    <summary className="min-h-11 cursor-pointer content-center text-xs font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:text-white">{t.emptyState.privacyTitle}</summary>
+                    <p className="rounded-xl border border-slate-200 bg-white/70 p-3 text-[11px] leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">{t.emptyState.privacyDescription}</p>
+                  </details>
+                  <p className="mx-auto mt-2 max-w-2xl text-[10px] leading-relaxed text-slate-500 dark:text-slate-500">{t.emptyState.professionalNote}</p>
                 </div>
               </div>
             )}

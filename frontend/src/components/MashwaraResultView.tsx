@@ -287,7 +287,7 @@ export default function MashwaraResultView({
     : state === "cancelled"
     ? t.canvas.consultationStopped
     : state === "skipped"
-    ? (currentLanguage === "ur" ? "ضرورت نہیں تھی" : currentLanguage === "roman-ur" ? "Zaroorat nahi thi" : "Skipped")
+    ? t.canvas.rebuttalSkipped
     : t.common.waiting;
   const renderJourney = () => {
     if (isExportMode || (!phaseEvents?.length && !isProcessing && !consultationError && !consultationCancelled)) return null;
