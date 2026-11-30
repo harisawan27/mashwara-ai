@@ -10,13 +10,13 @@ import { createPortal } from "react-dom";
 import { useDialog } from "../hooks/useDialog";
 import { useTranslation } from "../i18n";
 import { useAuthStore } from "../store/authStore";
-import { createSharedMashwara, type RoleInfo } from "../api/client";
+import { createSharedMashwara, type ConsultationPhaseEvent, type RoleInfo } from "../api/client";
 import MashwaraResultView from "./MashwaraResultView";
 import { exportMashwaraPdf } from "../utils/pdfExport";
 import { isVisibleExpert } from "../utils/roleVisibility";
 
 interface AgentStreamState {
-  status: "idle" | "thinking" | "done" | "waiting";
+  status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled";
   thinking: string;
   text: string;
 }
@@ -31,6 +31,12 @@ interface MeetingCanvasProps {
   decisionTitle?: string;
   rolesInfo?: RoleInfo[];
   meetingId?: string;
+  phaseEvents?: ConsultationPhaseEvent[];
+  consultationError?: string;
+  consultationComplete?: boolean;
+  consultationCancelled?: boolean;
+  evidence?: any;
+  webEvidence?: any;
 }
 
 function token(key: string | undefined, t: any) {
@@ -66,6 +72,12 @@ export default function MeetingCanvas({
   decisionTitle,
   rolesInfo,
   meetingId,
+  phaseEvents,
+  consultationError,
+  consultationComplete,
+  consultationCancelled,
+  evidence,
+  webEvidence,
 }: MeetingCanvasProps) {
   const [tab, setTab] = useState<"report" | "deliberation">("deliberation");
   const { t, language } = useTranslation();
@@ -118,7 +130,7 @@ export default function MeetingCanvas({
           language: language,
           template: template,
           roles: rolesInfo || [],
-          streams: streams || {},
+          streams: { ...(streams || {}), _evidence: evidence, _web_evidence: webEvidence },
           report: report || {},
         };
       }
@@ -354,6 +366,12 @@ export default function MeetingCanvas({
             mode="interactive"
             meetingId={meetingId || report?.meeting_id}
             allowAudio={true}
+            phaseEvents={phaseEvents}
+            consultationError={consultationError}
+            consultationComplete={consultationComplete}
+            consultationCancelled={consultationCancelled}
+            evidence={evidence}
+            webEvidence={webEvidence}
           />
         </div>
       </div>
@@ -485,6 +503,8 @@ export default function MeetingCanvas({
           mode="export"
           customT={t}
           language={language}
+          evidence={evidence}
+          webEvidence={webEvidence}
         />
       </div>
 

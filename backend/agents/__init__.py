@@ -144,6 +144,7 @@ def parse_specialist_output(raw_text: str) -> Dict[str, Any]:
     data = _extract_json_block(raw_text) or {}
     
     position = _normalize_position(data.get("position"))
+    confidence_reported = isinstance(data.get("confidence"), (int, float)) and not isinstance(data.get("confidence"), bool)
     try:
         conf = int(data.get("confidence", 65))
         conf = max(0, min(100, conf))
@@ -162,6 +163,7 @@ def parse_specialist_output(raw_text: str) -> Dict[str, Any]:
     return {
         "position": position,
         "confidence": conf,
+        "confidence_reported": confidence_reported,
         "rationale": rationale,
         "key_concern": data.get("key_concern", ""),
         "assumptions": data.get("assumptions", []),
@@ -178,8 +180,12 @@ def parse_rebuttal_output(raw_text: str, fallback_position: str, fallback_conf: 
     final_pos = data.get("final_position") or data.get("position")
     final_pos = _normalize_position(final_pos) if final_pos else fallback_position
 
+    reported_confidence = data.get("final_confidence")
+    if reported_confidence is None:
+        reported_confidence = data.get("confidence")
+    confidence_reported = isinstance(reported_confidence, (int, float)) and not isinstance(reported_confidence, bool)
     try:
-        final_conf = int(data.get("final_confidence") or data.get("confidence") or fallback_conf)
+        final_conf = int(reported_confidence if reported_confidence is not None else fallback_conf)
         final_conf = max(0, min(100, final_conf))
     except (ValueError, TypeError):
         final_conf = fallback_conf
@@ -194,6 +200,7 @@ def parse_rebuttal_output(raw_text: str, fallback_position: str, fallback_conf: 
         "changed_mind_on": data.get("changed_mind_on", ""),
         "final_position": final_pos,
         "final_confidence": final_conf,
+        "confidence_reported": confidence_reported,
         "clean_text": clean_text,
         "full_text": raw_text,
     }
@@ -322,6 +329,7 @@ async def run_meeting(
     elif web_evidence_text:
         combined_evidence_text = web_evidence_text
 
+    yield json.dumps({"type": "phase", "phase": "routing", "status": "started"})
     # Run decision router (pure functional, timeout-bounded)
     routing_result = await route_consultation_council(
         user_prompt=user_prompt,
@@ -346,6 +354,19 @@ async def run_meeting(
 
     domain = routing_result.primary_dimension
     secondary_domains = routing_result.secondary_dimensions
+    yield json.dumps({
+        "type": "phase",
+        "phase": "routing",
+        "status": "completed",
+        "data": {
+            "decision_type": routing_result.decision_type,
+            "primary_dimension": domain,
+            "secondary_dimensions": secondary_domains,
+            "stakes": routing_result.stakes,
+            "expertise_needed": routing_result.expertise_needed,
+            "is_fallback": routing_result.is_fallback,
+        },
+    })
 
     context = ConsultationContext(
         language=target_lang,
@@ -407,6 +428,7 @@ async def run_meeting(
     roles_info.append(lead_role_info)
 
     yield json.dumps({"type": "roles", "data": roles_info})
+    yield json.dumps({"type": "phase", "phase": "independent_analysis", "status": "started"})
 
     # Emit evidence pack if present
     if evidence_pack:
@@ -463,9 +485,7 @@ async def run_meeting(
                     await asyncio.sleep(1.0 * (attempt + 1))
                 else:
                     logger.error(f"Specialist {role_key} permanently failed: {e}")
-                    fallback_msg = f"*[Musheer unavailable: {e}]*"
-                    await queue.put({"type": "chunk", "agent": role_key, "text": fallback_msg})
-                    return fallback_msg
+                    return ""
 
         return ""
 
@@ -479,12 +499,16 @@ async def run_meeting(
     for rk in council_role_keys:
         await queue.put({"type": "status", "agent": rk, "status": "thinking", "message": ""})
 
-    async def run_single_specialist_round1(rk: str) -> Tuple[str, Dict[str, Any]]:
+    async def _run_single_specialist_round1(rk: str) -> Tuple[str, Optional[Dict[str, Any]]]:
         dyn_def = dynamic_defs.get(rk)
         sys_prompt = get_specialist_prompt(rk, target_lang, dynamic_role_def=dyn_def)
         ev_clause = f"\n\n{combined_evidence_text}" if combined_evidence_text else ""
         user_msg = f"Mashwara Request:\n{user_prompt}{ev_clause}\n\nProvide your independent assessment and structured JSON."
         raw_text = await call_specialist_stream(rk, user_msg, sys_prompt, SPECIALIST_MODEL, SPECIALIST_TOKENS)
+        if not raw_text:
+            if not cancel_event.is_set():
+                await queue.put({"type": "status", "agent": rk, "status": "error", "message": "This specialist could not complete the analysis."})
+            return rk, None
         parsed = parse_specialist_output(raw_text)
 
         # Build concise public reasoning summary (2-4 bullets) from explicit structured rationale
@@ -516,6 +540,15 @@ async def run_meeting(
         await queue.put({"type": "status", "agent": rk, "status": "done", "message": ""})
         return rk, parsed
 
+    async def run_single_specialist_round1(rk: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+        try:
+            return await _run_single_specialist_round1(rk)
+        except Exception as exc:
+            logger.exception("Round 1 processing failed for %s: %s", rk, exc)
+            if not cancel_event.is_set():
+                await queue.put({"type": "status", "agent": rk, "status": "error", "message": "This specialist could not complete the analysis."})
+            return rk, None
+
     # Launch all 6 concurrently without delay or staggering
     r1_tasks = [asyncio.create_task(run_single_specialist_round1(rk)) for rk in council_role_keys]
 
@@ -530,7 +563,7 @@ async def run_meeting(
                 evt = await asyncio.wait_for(queue.get(), timeout=90.0)
             except asyncio.TimeoutError:
                 break
-            if evt.get("type") == "status" and evt.get("status") == "done":
+            if evt.get("type") == "status" and evt.get("status") in ("done", "error"):
                 completed_r1 += 1
             yield json.dumps(evt)
 
@@ -540,7 +573,7 @@ async def run_meeting(
     # Await all task results safely
     r1_raw_results = await asyncio.gather(*r1_tasks, return_exceptions=True)
     for res in r1_raw_results:
-        if isinstance(res, tuple) and len(res) == 2:
+        if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], dict):
             rk, parsed = res
             round1_results[rk] = parsed
         elif isinstance(res, Exception):
@@ -548,8 +581,18 @@ async def run_meeting(
 
     t_r1_duration = time.perf_counter() - t_r1_start
     logger.info(f"[Mashwara] Round 1 completed in {t_r1_duration:.2f}s | Results: {len(round1_results)}")
+    failed_r1_roles = [rk for rk in council_role_keys if rk not in round1_results]
+    yield json.dumps({
+        "type": "phase",
+        "phase": "independent_analysis",
+        "status": "failed" if not round1_results else "partial" if failed_r1_roles else "completed",
+        "failed_roles": failed_r1_roles,
+    })
 
     if cancel_event.is_set():
+        return
+    if not round1_results:
+        yield json.dumps({"type": "error", "message": "No specialist could complete an analysis. Please try again."})
         return
 
     # -----------------------------------------------------------------------
@@ -557,6 +600,10 @@ async def run_meeting(
     # -----------------------------------------------------------------------
     t_r2_start = time.perf_counter()
     rebuttal_keys = select_rebuttal_specialists(round1_results)
+    if rebuttal_keys:
+        yield json.dumps({"type": "phase", "phase": "rebuttal", "status": "started", "roles": rebuttal_keys})
+    else:
+        yield json.dumps({"type": "phase", "phase": "rebuttal", "status": "skipped", "reason": "consensus_or_no_candidates"})
     final_votes: Dict[str, Dict[str, Any]] = {}
 
     # Initialize final votes with Round 1 positions
@@ -565,10 +612,12 @@ async def run_meeting(
         final_votes[rk] = {
             "vote": vote_token,
             "confidence": r1["confidence"],
+            "confidence_reported": bool(r1.get("confidence_reported")),
             "position": r1["position"],
         }
 
     round2_rebuttals: Dict[str, Dict[str, Any]] = {}
+    failed_r2_roles: List[str] = []
 
     if rebuttal_keys and not cancel_event.is_set():
         logger.info(f"[Mashwara] Starting Round 2 Deliberation with {len(rebuttal_keys)} specialists: {rebuttal_keys} on {DELIBERATION_MODEL}")
@@ -588,12 +637,16 @@ async def run_meeting(
                 "message": "🔄 Deliberating with colleagues..." if target_lang != "ur" else "🔄 ساتھی مشیروں کے دلائل کا جائزہ لے رہے ہیں..."
             })
 
-        async def run_single_rebuttal(rk: str) -> Tuple[str, Dict[str, Any]]:
+        async def _run_single_rebuttal(rk: str) -> Tuple[str, Optional[Dict[str, Any]]]:
             dyn_def = dynamic_defs.get(rk)
             reb_prompt = get_rebuttal_prompt(rk, target_lang, peer_summary, dynamic_role_def=dyn_def)
             ev_clause = f"\n\n{combined_evidence_text}" if combined_evidence_text else ""
             user_msg = f"User situation:\n{user_prompt}{ev_clause}\n\nPresent your rebuttal and final revised position."
             raw_text = await call_specialist_stream(rk, user_msg, reb_prompt, DELIBERATION_MODEL, REBUTTAL_TOKENS)
+            if not raw_text:
+                if not cancel_event.is_set():
+                    await queue.put({"type": "status", "agent": rk, "status": "error", "message": "The rebuttal response could not be completed."})
+                return rk, None
             r1_orig = round1_results.get(rk, {})
             parsed = parse_rebuttal_output(raw_text, r1_orig.get("position", "uncertain"), r1_orig.get("confidence", 65))
 
@@ -602,6 +655,7 @@ async def run_meeting(
             final_votes[rk] = {
                 "vote": vote_tok,
                 "confidence": parsed["final_confidence"],
+                "confidence_reported": bool(parsed.get("confidence_reported")),
                 "position": parsed["final_position"],
             }
 
@@ -635,6 +689,15 @@ async def run_meeting(
             await queue.put({"type": "status", "agent": rk, "status": "done", "message": ""})
             return rk, parsed
 
+        async def run_single_rebuttal(rk: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+            try:
+                return await _run_single_rebuttal(rk)
+            except Exception as exc:
+                logger.exception("Round 2 processing failed for %s: %s", rk, exc)
+                if not cancel_event.is_set():
+                    await queue.put({"type": "status", "agent": rk, "status": "error", "message": "The rebuttal response could not be completed."})
+                return rk, None
+
         # Execute selected rebuttal specialists CONCURRENTLY
         r2_tasks = [asyncio.create_task(run_single_rebuttal(rk)) for rk in rebuttal_keys]
         completed_r2 = 0
@@ -646,7 +709,7 @@ async def run_meeting(
                     evt = await asyncio.wait_for(queue.get(), timeout=90.0)
                 except asyncio.TimeoutError:
                     break
-                if evt.get("type") == "status" and evt.get("status") == "done":
+                if evt.get("type") == "status" and evt.get("status") in ("done", "error"):
                     completed_r2 += 1
                 yield json.dumps(evt)
 
@@ -655,7 +718,7 @@ async def run_meeting(
 
         r2_raw_results = await asyncio.gather(*r2_tasks, return_exceptions=True)
         for res in r2_raw_results:
-            if isinstance(res, tuple) and len(res) == 2:
+            if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], dict):
                 rk, parsed = res
                 round2_rebuttals[rk] = parsed
             elif isinstance(res, Exception):
@@ -663,12 +726,22 @@ async def run_meeting(
 
         t_r2_duration = time.perf_counter() - t_r2_start
         logger.info(f"[Mashwara] Round 2 completed in {t_r2_duration:.2f}s")
+        failed_r2_roles = [rk for rk in rebuttal_keys if rk not in round2_rebuttals]
+        yield json.dumps({
+            "type": "phase",
+            "phase": "rebuttal",
+            "status": "partial" if failed_r2_roles else "completed",
+            "roles": rebuttal_keys,
+            "failed_roles": failed_r2_roles,
+        })
     else:
         logger.info(f"[Mashwara] Round 2 skipped (consensus or empty rebuttal list).")
         t_r2_duration = 0.0
 
     if cancel_event.is_set():
         return
+
+    yield json.dumps({"type": "phase", "phase": "specialist_votes", "status": "completed"})
 
     # -----------------------------------------------------------------------
     # LEAD ADVISOR: Final Synthesis with Immutable Specialist Votes
@@ -682,6 +755,7 @@ async def run_meeting(
         "status": "thinking",
         "message": "⚖️ Synthesizing final consultation..." if target_lang != "ur" else "⚖️ حتمی مشاورتی رپورٹ مرتب ہو رہی ہے..."
     })
+    yield json.dumps({"type": "phase", "phase": "lead_synthesis", "status": "started"})
 
     # Build immutable specialist vote summary
     vote_summary_lines = []
@@ -713,6 +787,11 @@ Specialist Analyses (Round 1):
     mod_user_msg += "\nSynthesize the final Mashwara report strictly respecting the specialist votes."
 
     mod_full_text = await call_specialist_stream("lead_advisor", mod_user_msg, mod_sys_prompt, LEAD_ADVISOR_MODEL, LEAD_ADVISOR_TOKENS)
+    if not mod_full_text:
+        await queue.put({"type": "status", "agent": "lead_advisor", "status": "error", "message": "The Lead Advisor could not complete the consultation."})
+        yield json.dumps({"type": "phase", "phase": "lead_synthesis", "status": "failed"})
+        yield json.dumps({"type": "error", "message": "The Lead Advisor could not complete the consultation. Please try again."})
+        return
     await queue.put({"type": "status", "agent": "lead_advisor", "status": "done", "message": ""})
 
     t_mod_duration = time.perf_counter() - t_mod_start
@@ -723,18 +802,60 @@ Specialist Analyses (Round 1):
     # Parse and structure the final report
     parsed_report = _extract_json_block(mod_full_text) or {}
     
-    final_decision = parsed_report.get("final_decision", "APPROVE")
-    if "APPROV" in str(final_decision).upper() or "YES" in str(final_decision).upper():
+    raw_decision = parsed_report.get("final_decision")
+    decision_text = str(raw_decision or "").upper()
+    if "APPROV" in decision_text or decision_text == "YES":
         final_decision = "APPROVE"
-    elif "REJECT" in str(final_decision).upper() or "NO" in str(final_decision).upper():
+    elif "REJECT" in decision_text or decision_text == "NO":
         final_decision = "REJECT"
-    else:
+    elif "DEFER" in decision_text:
         final_decision = "DEFER"
+    else:
+        final_decision = None
 
+    raw_confidence = parsed_report.get("confidence_score")
     try:
-        conf_score = int(parsed_report.get("confidence_score", 70))
-    except Exception:
-        conf_score = 70
+        conf_score = max(0, min(100, int(raw_confidence))) if isinstance(raw_confidence, (int, float)) and not isinstance(raw_confidence, bool) else None
+    except (ValueError, TypeError, OverflowError):
+        conf_score = None
+
+    consultation = {
+        "status": "partial" if failed_r1_roles or failed_r2_roles else "completed",
+        "participants": [
+            {
+                "role_id": rk,
+                "round1": {
+                    "position": result.get("position"),
+                    "confidence": result.get("confidence") if result.get("confidence_reported") else None,
+                    "rationale": result.get("rationale", []),
+                    "key_concern": result.get("key_concern", ""),
+                    "assumptions": result.get("assumptions", []),
+                    "analysis": result.get("clean_text", ""),
+                },
+                "round2": (
+                    {
+                        "status": "completed",
+                        "challenge_to": round2_rebuttals[rk].get("challenge_to", ""),
+                        "rebuttal": round2_rebuttals[rk].get("rebuttal", ""),
+                        "changed_mind_on": round2_rebuttals[rk].get("changed_mind_on", ""),
+                        "final_position": round2_rebuttals[rk].get("final_position"),
+                        "confidence": round2_rebuttals[rk].get("final_confidence") if round2_rebuttals[rk].get("confidence_reported") else None,
+                        "analysis": round2_rebuttals[rk].get("clean_text", ""),
+                    }
+                    if rk in round2_rebuttals
+                    else {"status": "failed" if rk in failed_r2_roles else "not_selected"}
+                ),
+                "vote": final_votes.get(rk, {}).get("vote"),
+            }
+            for rk, result in round1_results.items()
+        ],
+        "failed_round1_roles": failed_r1_roles,
+        "round2": {
+            "status": "skipped" if not rebuttal_keys else "partial" if failed_r2_roles else "completed",
+            "selected_roles": rebuttal_keys,
+            "failed_roles": failed_r2_roles,
+        },
+    }
 
     report_dict = {
         "meeting_id": meeting_id,
@@ -746,6 +867,7 @@ Specialist Analyses (Round 1):
         ),
         "final_decision": final_decision,
         "confidence_score": conf_score,
+        "confidence_reported": conf_score is not None,
         "board_votes": final_votes,
         "debate_summary": parsed_report.get("debate_summary", mod_full_text),
         "final_mashwara": parsed_report.get("final_mashwara", ""),
@@ -753,8 +875,9 @@ Specialist Analyses (Round 1):
         "disagreement": parsed_report.get("disagreement", ""),
         "assumptions": parsed_report.get("assumptions", []),
         "what_would_change": parsed_report.get("what_would_change", ""),
-        "key_risks": parsed_report.get("key_risks", ["Evaluate unexpected cash flow or workload friction."]),
-        "recommended_actions": parsed_report.get("recommended_actions", ["Proceed with a 30-day testing milestone."]),
+        "key_risks": parsed_report.get("key_risks", []) if isinstance(parsed_report.get("key_risks", []), list) else [],
+        "recommended_actions": parsed_report.get("recommended_actions", []) if isinstance(parsed_report.get("recommended_actions", []), list) else [],
+        "consultation": consultation,
     }
     if evidence_pack:
         report_dict["evidence_sources"] = [
@@ -773,6 +896,7 @@ Specialist Analyses (Round 1):
         ]
         report_dict["searched_at"] = getattr(web_evidence, "searched_at", None)
 
+    yield json.dumps({"type": "phase", "phase": "lead_synthesis", "status": "completed"})
     yield json.dumps({"type": "report", "data": report_dict})
     yield json.dumps({"type": "done"})
 
@@ -791,18 +915,22 @@ def _parse_moderator_output(
     parsed = _extract_json_block(raw_output) or {}
     template_key = template_type.value if hasattr(template_type, "value") else str(template_type)
 
-    default_votes = {}
-    for role in config.get("roles", []):
-        default_votes[role["key"]] = {"vote": "DEFER", "confidence": 50}
+    confidence = parsed.get("confidence_score")
+    confidence_reported = isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
+    if confidence_reported:
+        confidence = max(0, min(100, int(confidence)))
+    else:
+        confidence = None
 
     return {
         "meeting_id": meeting_id,
         "template": template_key,
         "decision_title": decision_title,
-        "final_decision": parsed.get("final_decision", "DEFER"),
-        "confidence_score": parsed.get("confidence_score", 50),
-        "board_votes": parsed.get("board_votes", default_votes),
-        "key_risks": parsed.get("key_risks", ["Unable to complete full risk analysis."]),
-        "recommended_actions": parsed.get("recommended_actions", ["Review proposal with additional context."]),
+        "final_decision": parsed.get("final_decision"),
+        "confidence_score": confidence,
+        "confidence_reported": confidence_reported,
+        "board_votes": parsed.get("board_votes", {}),
+        "key_risks": parsed.get("key_risks", []) if isinstance(parsed.get("key_risks", []), list) else [],
+        "recommended_actions": parsed.get("recommended_actions", []) if isinstance(parsed.get("recommended_actions", []), list) else [],
         "debate_summary": parsed.get("debate_summary", raw_output[:1000]),
     }

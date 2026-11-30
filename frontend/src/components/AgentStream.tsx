@@ -14,7 +14,7 @@ interface AgentStreamProps {
   role: RoleInfo;
   thinking: string;
   text: string;
-  status: "idle" | "thinking" | "done" | "waiting";
+  status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled";
   voteData?: { vote: string; confidence: number };
   isModerator?: boolean;
 }
@@ -55,6 +55,8 @@ export default function AgentStream({
 
   const isActive = status === "thinking";
   const isWaiting = status === "waiting";
+  const isError = status === "error";
+  const isCancelled = status === "cancelled";
 
   // Clean display text — strip think tags and "Final Analysis:" prefix
   const displayText = text
@@ -80,6 +82,8 @@ export default function AgentStream({
         ? "border-blue-200 dark:border-blue-500/25 shadow-sm shadow-blue-500/10"
         : isWaiting
         ? "border-amber-200 dark:border-amber-500/20"
+        : isError
+        ? "border-red-200 dark:border-red-500/25"
         : "border-slate-200 dark:border-white/[0.06]"}
     `}>
       {/* ── Card header ── */}
@@ -126,7 +130,7 @@ export default function AgentStream({
         {/* Far edge: Status chip + Expand chevron */}
         <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
           {/* Status chip */}
-          <span className="whitespace-nowrap" aria-label={isActive ? t.common.thinking : isWaiting ? t.common.waiting : t.common.done} title={isActive ? t.common.thinking : isWaiting ? t.common.waiting : t.common.done}>
+          <span className="whitespace-nowrap" aria-label={isActive ? t.common.thinking : isWaiting ? t.common.waiting : isError ? t.canvas.agentFailed : isCancelled ? t.canvas.consultationStopped : t.common.done} title={isActive ? t.common.thinking : isWaiting ? t.common.waiting : isError ? t.canvas.agentFailed : isCancelled ? t.canvas.consultationStopped : t.common.done}>
             {isActive ? (
               <span className="flex items-center gap-1.5 text-[10px] text-blue-500 font-medium">
                 <svg className="animate-spin w-3 h-3" viewBox="0 0 24 24" fill="none">
@@ -141,6 +145,21 @@ export default function AgentStream({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 <span className="hidden sm:inline">{t.common.waiting}</span>
+              </span>
+            ) : isError ? (
+              <span className="flex items-center gap-1 text-[10px] text-red-600 dark:text-red-400 font-medium">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.9l-8 14A2 2 0 004 21h16a2 2 0 001.7-3.1l-8-14a2 2 0 00-3.4 0z" />
+                </svg>
+                <span className="hidden sm:inline">{t.canvas.agentFailed}</span>
+              </span>
+            ) : isCancelled ? (
+              <span className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 8l8 8M16 8l-8 8" />
+                  <circle cx="12" cy="12" r="9" />
+                </svg>
+                <span className="hidden sm:inline">{t.canvas.consultationStopped}</span>
               </span>
             ) : (
               <span className="flex items-center gap-1 text-[10px] text-emerald-500 font-medium">
@@ -163,6 +182,16 @@ export default function AgentStream({
       {/* ── Expandable body ── */}
       {isExpanded && (
         <div className="border-t border-slate-100 dark:border-white/[0.04] px-4 pb-4 pt-3">
+          {isError && (
+            <p role="status" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] leading-relaxed text-red-700 dark:border-red-500/20 dark:bg-red-500/[0.06] dark:text-red-300 break-words">
+              {t.canvas.agentFailed}
+            </p>
+          )}
+          {isCancelled && (
+            <p role="status" className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300 break-words">
+              {t.canvas.consultationStopped}
+            </p>
+          )}
           {/* Public Reasoning Summary (Soch ka Khulasa) */}
           {(() => {
             const isOnlyStatus = !thinking || /^(\*|\s)*(Status|Revised):\s*[A-Z]+\s*\(Confidence:\s*\d+%\)(\*|\s)*$/i.test(thinking.trim()) || /^(\*|\s)*(Status|Revised):\s*[A-Z]+\s*\(\d+%\)(\*|\s)*$/i.test(thinking.trim());

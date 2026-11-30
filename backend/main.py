@@ -2431,6 +2431,10 @@ async def chat_stream(
                         streams_accumulator["_web_evidence"] = data.get("data")
                     elif data.get("type") == "roles":
                         streams_accumulator["_roles"] = data.get("data")
+                    elif data.get("type") == "status" and data.get("status") == "error":
+                        agent = data.get("agent")
+                        if agent:
+                            streams_accumulator.setdefault(agent, {"text": "", "thinking": ""})["status"] = "error"
                     elif data.get("type") == "final":
                         agent = data.get("agent")
                         if agent:
@@ -2746,10 +2750,10 @@ def normalize_consultation_snapshot(
             clean_text = raw_text.strip()
 
         vote_info = board_votes.get(rk, {})
-        v_token = vote_info.get("vote", "DEFER") if isinstance(vote_info, dict) else "DEFER"
-        v_conf = vote_info.get("confidence", 50) if isinstance(vote_info, dict) else 50
+        v_token = vote_info.get("vote") if isinstance(vote_info, dict) else None
+        v_conf = vote_info.get("confidence") if isinstance(vote_info, dict) and vote_info.get("confidence_reported") else None
 
-        normalized_experts.append({
+        expert_snapshot = {
             "role_id": rk,
             "name": r.get("name", rk),
             "title": r.get("title", ""),
@@ -2757,13 +2761,17 @@ def normalize_consultation_snapshot(
             "icon": r.get("icon", "👔"),
             "color": r.get("color", "from-blue-500 to-blue-700"),
             "analysis": clean_text,
-            "vote": v_token,
-            "confidence": v_conf,
-        })
+        }
+        if v_token:
+            expert_snapshot["vote"] = v_token
+        if v_conf is not None:
+            expert_snapshot["confidence"] = v_conf
+        normalized_experts.append(expert_snapshot)
 
     clean_report = {
-        "final_decision": (report or {}).get("final_decision", "DEFER"),
-        "confidence_score": (report or {}).get("confidence_score", 50),
+        "final_decision": (report or {}).get("final_decision"),
+        "confidence_score": (report or {}).get("confidence_score") if (report or {}).get("confidence_reported") is True else None,
+        "confidence_reported": (report or {}).get("confidence_reported") is True,
         "board_votes": board_votes,
         "debate_summary": (report or {}).get("debate_summary", ""),
         "key_risks": (report or {}).get("key_risks", []),
@@ -2772,6 +2780,8 @@ def normalize_consultation_snapshot(
         "disagreement": (report or {}).get("disagreement", ""),
         "assumptions": (report or {}).get("assumptions", []),
         "what_would_change": (report or {}).get("what_would_change", ""),
+        "consultation": (report or {}).get("consultation"),
+        "final_mashwara": (report or {}).get("final_mashwara", ""),
     }
     if (report or {}).get("evidence_sources"):
         clean_report["evidence_sources"] = (report or {}).get("evidence_sources")
@@ -2842,28 +2852,36 @@ async def create_shared_mashwara(
         if "experts" in s and isinstance(s.get("experts"), list) and "report" in s:
             target_snap_lang = s.get("language") or body.language or "roman-ur"
             fallback_title = "مشاورتی رپورٹ" if target_snap_lang == "ur" else "Mashwara Consultation"
+            normalized_experts = []
+            for e in s.get("experts", []):
+                expert = {
+                    "role_id": str(e.get("role_id", "")),
+                    "name": str(e.get("name", "")),
+                    "title": str(e.get("title", "")),
+                    "description": str(e.get("description", "")),
+                    "icon": str(e.get("icon", "👔")),
+                    "color": str(e.get("color", "from-blue-500 to-blue-700")),
+                    "analysis": str(e.get("analysis", "")),
+                }
+                if e.get("vote"):
+                    expert["vote"] = str(e["vote"])
+                if e.get("confidence_reported") is True and isinstance(e.get("confidence"), (int, float)) and not isinstance(e.get("confidence"), bool):
+                    expert["confidence"] = max(0, min(100, int(e["confidence"])))
+                normalized_experts.append(expert)
+
             normalized_snapshot = {
                 "decision_title": s.get("decision_title") or body.decision_title or fallback_title,
                 "language": target_snap_lang,
                 "domain": s.get("domain", "general"),
                 "template": s.get("template", "career"),
-                "experts": [
-                    {
-                        "role_id": str(e.get("role_id", "")),
-                        "name": str(e.get("name", "")),
-                        "title": str(e.get("title", "")),
-                        "description": str(e.get("description", "")),
-                        "icon": str(e.get("icon", "👔")),
-                        "color": str(e.get("color", "from-blue-500 to-blue-700")),
-                        "analysis": str(e.get("analysis", "")),
-                        "vote": str(e.get("vote", "DEFER")),
-                        "confidence": int(e.get("confidence", 50)),
-                    }
-                    for e in s.get("experts", [])
-                ],
+                "experts": normalized_experts,
                 "report": s.get("report", {}),
                 "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             }
+            if s.get("evidence"):
+                normalized_snapshot["evidence"] = s.get("evidence")
+            if s.get("web_evidence"):
+                normalized_snapshot["web_evidence"] = s.get("web_evidence")
         elif "roles" in s or "streams" in s:
             target_snap_lang = s.get("language") or body.language or "roman-ur"
             fallback_title = "مشاورتی رپورٹ" if target_snap_lang == "ur" else "Mashwara Consultation"

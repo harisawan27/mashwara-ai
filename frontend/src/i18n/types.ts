@@ -176,6 +176,21 @@ export interface TranslationSchema {
     agentAnalyses: string;
     confidence: string;
     noAnalysis: string;
+    consultationJourney: string;
+    routingStage: string;
+    routingDetail: string;
+    selectedExperts: string;
+    expertSelectionDetail: string;
+    expertiseNeeded: string;
+    rebuttalStage: string;
+    rebuttalSkipped: string;
+    rebuttalDetail: string;
+    leadSynthesis: string;
+    consultationFinished: string;
+    partiallyComplete: string;
+    consultationStopped: string;
+    agentFailed: string;
+    consultationFailed: string;
   };
   votes: {
     approve: string;
@@ -184,6 +199,31 @@ export interface TranslationSchema {
   };
   report: {
     consultationTitle: string;
+    executiveVerdict: string;
+    verdictUnavailable: string;
+    councilPerspectives: string;
+    independentAnalysis: string;
+    targetedChallenge: string;
+    finalPosition: string;
+    evidenceAndSources: string;
+    extractedDocumentEvidence: string;
+    grounded: string;
+    unverified: string;
+    consultationTransparency: string;
+    specialistsParticipated: string;
+    partialResult: string;
+    roundTwoSkipped: string;
+    responseFailed: string;
+    noClaimAttribution: string;
+    researchUncertainties: string;
+    documentFacts: string;
+    documentStrengths: string;
+    documentGaps: string;
+    documentConstraints: string;
+    documentNumbers: string;
+    documentContradictions: string;
+    documentUnknowns: string;
+    noChallengeSelected: string;
   };
   tutorial: {
     guideTitle?: string;

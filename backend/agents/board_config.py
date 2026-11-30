@@ -724,13 +724,15 @@ Specialist Votes:
 SYNTHESIS GUIDELINES:
 - Provide a rich, thorough synthesis across all mandatory sections. Do not merely copy specialist text; extract genuine consensus and articulate specific disagreements.
 - Structure both the structured JSON fields and the comprehensive markdown debate summary cleanly.
+- Base risks and actions on the dilemma and specialist analysis. Use an empty array when none is supported; never add generic filler.
+- Do not invent facts, confidence, assumptions, or evidence links. Keep confidence_score null if you cannot give a defensible estimate.
 
 OUTPUT FORMAT:
 You MUST output ONLY valid JSON matching this schema:
 ```json
 {{
   "final_decision": "APPROVE | REJECT | DEFER",
-  "confidence_score": 0-100,
+  "confidence_score": 0-100 or null (include a number only when you can support that estimate from this consultation; otherwise use null),
   "final_mashwara": "Core recommendation summary in 1-2 concise sentences",
   "agreement": "Where the specialists found clear common ground",
   "disagreement": "Where the specialists diverged or contested assumptions",

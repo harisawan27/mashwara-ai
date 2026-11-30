@@ -7,6 +7,7 @@
 
 import axios from "axios";
 import type { AttachmentItem, SummaryAudioResponse } from "../types/meeting";
+import { readConsultationResponse } from "./sse";
 
 // ---------------------------------------------------------------------------
 // Axios instance (for non-streaming calls like health check)
@@ -67,6 +68,22 @@ export interface RoleInfo {
   is_dynamic?: boolean;
 }
 
+export interface ConsultationPhaseEvent {
+  phase: "routing" | "independent_analysis" | "rebuttal" | "specialist_votes" | "lead_synthesis";
+  status?: "started" | "skipped" | "completed" | "partial" | "failed" | "cancelled";
+  data?: {
+    decision_type?: string;
+    primary_dimension?: string;
+    secondary_dimensions?: string[];
+    stakes?: string[];
+    expertise_needed?: string[];
+    is_fallback?: boolean;
+  };
+  roles?: string[];
+  failed_roles?: string[];
+  reason?: string;
+}
+
 // ---------------------------------------------------------------------------
 // Streaming Chat
 // ---------------------------------------------------------------------------
@@ -92,8 +109,15 @@ export async function streamChat(
   onEvidence?: (evidence: any) => void,
   webSearchMode?: string,
   webEvidence?: any,
-  onWebEvidence?: (webEvidence: any) => void
+  onWebEvidence?: (webEvidence: any) => void,
+  onPhase?: (event: ConsultationPhaseEvent) => void
 ) {
+  let completed = false;
+  const finish = () => {
+    if (completed) return;
+    completed = true;
+    onComplete();
+  };
   try {
     const token = localStorage.getItem("token");
     const currentLang = localStorage.getItem("mashwara_language") || "ur";
@@ -128,73 +152,49 @@ export async function streamChat(
       }
     );
 
-    if (!response.body) throw new Error("ReadableStream not supported");
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const line of lines) {
-        const cleanLine = line.endsWith("\r") ? line.slice(0, -1) : line;
-        if (cleanLine.startsWith("data: ")) {
-          const dataStr = cleanLine.substring(6);
-          try {
-            const data = JSON.parse(dataStr);
-            switch (data.type) {
-              case "roles":
-                onRoles(data.data);
-                break;
-              case "evidence":
-                if (onEvidence) onEvidence(data.data);
-                break;
-              case "web_evidence":
-                if (onWebEvidence) onWebEvidence(data.data);
-                break;
-              case "status":
-                onStatus(data.agent, data.status, data.message);
-                break;
-              case "thinking":
-                onThinking(data.agent, data.text);
-                break;
-              case "chunk":
-                onChunk(data.agent, data.text);
-                break;
-              case "final":
-                // Replace raw streamed text with clean post-processed version
-                if (onFinal) onFinal(data.agent, data.text, data.thinking || "");
-                break;
-              case "report":
-                onReport(data.data);
-                break;
-              case "chat_summary":
-                if (onChatSummary) onChatSummary(data.text);
-                break;
-              case "error":
-                onError(data.message);
-                break;
-            }
-          } catch (e) {
-            console.error("Failed to parse SSE data", e, dataStr);
-          }
+    await readConsultationResponse(response, (data) => {
+      switch (data.type) {
+        case "roles":
+          if (Array.isArray(data.data)) onRoles(data.data as RoleInfo[]);
+          break;
+        case "evidence":
+          if (onEvidence) onEvidence(data.data);
+          break;
+        case "web_evidence":
+          if (onWebEvidence) onWebEvidence(data.data);
+          break;
+        case "status":
+          onStatus(data.agent as string, data.status as string, data.message as string | undefined);
+          break;
+        case "thinking":
+          onThinking(data.agent as string, data.text as string);
+          break;
+        case "chunk":
+          onChunk(data.agent as string, data.text as string);
+          break;
+        case "final":
+          // Replace raw streamed text with clean post-processed version.
+          if (onFinal) onFinal(data.agent as string, data.text as string, (data.thinking as string) || "");
+          break;
+        case "report":
+          onReport(data.data);
+          break;
+        case "chat_summary":
+          if (onChatSummary) onChatSummary(data.text as string);
+          break;
+        case "phase":
+          if (onPhase && typeof data.phase === "string") onPhase(data as unknown as ConsultationPhaseEvent);
+          break;
         }
-      }
-    }
-    onComplete();
+    }, abortSignal);
+    finish();
   } catch (error: any) {
     if (error.name === 'AbortError') {
       onError("Generation stopped.");
     } else {
       onError(error instanceof Error ? error.message : "Stream failed");
     }
-    onComplete();
+    finish();
   }
 }
 
@@ -550,8 +550,8 @@ export interface SharedMashwaraExpert {
   icon: string;
   color: string;
   analysis: string;
-  vote: string;
-  confidence: number;
+  vote?: string;
+  confidence?: number;
 }
 
 export interface SharedMashwaraSnapshot {
@@ -561,17 +561,25 @@ export interface SharedMashwaraSnapshot {
   template: string;
   experts: SharedMashwaraExpert[];
   report: {
-    final_decision: string;
-    confidence_score: number;
-    board_votes: Record<string, { vote: string; confidence: number }>;
-    debate_summary: string;
-    key_risks: string[];
-    recommended_actions: string[];
+    final_decision?: string | null;
+    confidence_score?: number | null;
+    confidence_reported?: boolean;
+    board_votes?: Record<string, { vote?: string; confidence?: number; confidence_reported?: boolean; position?: string }>;
+    debate_summary?: string;
+    key_risks?: string[];
+    recommended_actions?: string[];
+    final_mashwara?: string;
+    consultation?: any;
+    evidence_sources?: any[];
+    web_sources?: any[];
+    searched_at?: string;
     agreement?: string;
     disagreement?: string;
     assumptions?: string[];
     what_would_change?: string;
   };
+  evidence?: any;
+  web_evidence?: any;
   created_at: string;
 }
 

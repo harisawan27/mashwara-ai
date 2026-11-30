@@ -14,13 +14,14 @@ import remarkGfm from "remark-gfm";
 import AgentStream from "./AgentStream";
 import SummaryAudioPlayer from "./SummaryAudioPlayer";
 import UiIcon from "./UiIcon";
+import DecisionIntelligenceDetails from "./DecisionIntelligenceDetails";
 import { useTranslation } from "../i18n";
 import { isVisibleExpert } from "../utils/roleVisibility";
-import type { RoleInfo, SharedMashwaraExpert } from "../api/client";
+import type { ConsultationPhaseEvent, RoleInfo, SharedMashwaraExpert } from "../api/client";
 
 export interface MashwaraResultViewProps {
   report?: any;
-  streams?: Record<string, { status: "idle" | "thinking" | "done" | "waiting"; thinking: string; text: string }>;
+  streams?: Record<string, { status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled"; thinking: string; text: string }>;
   rolesInfo?: RoleInfo[];
   experts?: SharedMashwaraExpert[];
   template: string;
@@ -33,6 +34,12 @@ export interface MashwaraResultViewProps {
   language?: string;
   meetingId?: string;
   allowAudio?: boolean;
+  phaseEvents?: ConsultationPhaseEvent[];
+  consultationError?: string;
+  consultationComplete?: boolean;
+  consultationCancelled?: boolean;
+  evidence?: any;
+  webEvidence?: any;
 }
 
 function token(key: string | undefined, t: any) {
@@ -169,12 +176,21 @@ export default function MashwaraResultView({
   language: propLanguage,
   meetingId,
   allowAudio = false,
+  phaseEvents,
+  consultationError,
+  consultationComplete,
+  consultationCancelled,
+  evidence,
+  webEvidence,
 }: MashwaraResultViewProps) {
   const defaultI18n = useTranslation();
   const t = customT || defaultI18n.t;
   const currentLanguage = propLanguage || defaultI18n.language || "roman-ur";
 
   const isExportMode = mode === "export";
+  const reportEvidence = evidence || report?.evidence;
+  const reportWebEvidence = webEvidence || report?.web_evidence;
+  const hasReportedConfidence = report?.confidence_reported === true && typeof report?.confidence_score === "number";
 
   // Normalize roles: prioritize rolesInfo, fallback to experts array from snapshot, or actual voted agents in report.board_votes
   const roles: any[] =
@@ -207,7 +223,7 @@ export default function MashwaraResultView({
   const moderator = rolesInfo?.find((r: any) => r.key === "Moderator" || r.key === "lead_advisor" || r.is_moderator);
 
   // Normalize streams: prioritize streams prop, fallback to experts analysis
-  const effectiveStreams: Record<string, { status: "idle" | "thinking" | "done" | "waiting"; thinking: string; text: string }> =
+  const effectiveStreams: Record<string, { status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled"; thinking: string; text: string }> =
     streams || {};
   if (!streams && experts) {
     experts.forEach((e) => {
@@ -223,6 +239,7 @@ export default function MashwaraResultView({
     (k) => k !== "_roles" && isVisibleExpert({ key: k }) && effectiveStreams[k]?.status !== "idle"
   );
   const doneCount = activeStreams.filter((k) => effectiveStreams[k]?.status === "done").length;
+  const terminalCount = activeStreams.filter((k) => ["done", "error"].includes(effectiveStreams[k]?.status)).length;
   const totalAgents = roles.length;
   const decStyle = token(report?.final_decision, t);
   const isDeferredDecision = !["YES", "APPROVE", "NO", "REJECT"].includes((report?.final_decision || "").toUpperCase());
@@ -234,6 +251,141 @@ export default function MashwaraResultView({
       : "Defer"
     : decStyle.label;
   const hasReport = !!report;
+  const phaseMap = new Map((phaseEvents || []).map((event) => [event.phase, event]));
+  const routePhase = phaseMap.get("routing");
+  const selectionComplete = Boolean(rolesInfo?.filter(isVisibleExpert).length || roles.length);
+  const phaseState = (event: ConsultationPhaseEvent | undefined, fallback: string = "pending") => {
+    if (event?.status === "failed") return "failed";
+    if (event?.status === "cancelled") return "cancelled";
+    if (event?.status === "partial") return "partial";
+    if (event?.status === "skipped") return "skipped";
+    if (event?.status === "completed") return "complete";
+    if (event?.status === "started") return "active";
+    return fallback;
+  };
+  const stageStyle = (state: string) => state === "complete"
+    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+    : state === "active"
+    ? "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+    : state === "failed"
+    ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+    : state === "partial"
+    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+    : state === "cancelled"
+    ? "border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/[0.03] text-slate-500"
+    : state === "skipped"
+    ? "border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/[0.03] text-slate-500"
+    : "border-slate-200 dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.02] text-slate-400";
+  const stageLabel = (state: string) => state === "complete"
+    ? t.common.complete
+    : state === "active"
+    ? t.common.inProgress
+    : state === "failed"
+    ? t.canvas.agentFailed
+    : state === "partial"
+    ? t.canvas.partiallyComplete
+    : state === "cancelled"
+    ? t.canvas.consultationStopped
+    : state === "skipped"
+    ? (currentLanguage === "ur" ? "ضرورت نہیں تھی" : currentLanguage === "roman-ur" ? "Zaroorat nahi thi" : "Skipped")
+    : t.common.waiting;
+  const renderJourney = () => {
+    if (isExportMode || (!phaseEvents?.length && !isProcessing && !consultationError && !consultationCancelled)) return null;
+    const routingState = phaseState(routePhase, isProcessing ? "active" : "pending");
+    const selectionState = selectionComplete ? "complete" : isProcessing ? "active" : "pending";
+    const analysisState = phaseState(phaseMap.get("independent_analysis"), selectionComplete && isProcessing ? "active" : "pending");
+    const rebuttalState = phaseState(phaseMap.get("rebuttal"));
+    const votesState = phaseState(phaseMap.get("specialist_votes"));
+    const leadState = phaseState(phaseMap.get("lead_synthesis"), hasReport ? "complete" : "pending");
+    const reportState = consultationComplete || (!isProcessing && hasReport && !consultationError && !consultationCancelled)
+      ? "complete"
+      : consultationCancelled
+      ? "cancelled"
+      : consultationError
+      ? "failed"
+      : isProcessing
+      ? "active"
+      : "pending";
+    const stages = [
+      { key: "router", label: t.canvas.routingStage, state: routingState, detail: t.canvas.routingDetail },
+      { key: "selection", label: t.canvas.selectedExperts, state: selectionState, detail: t.canvas.expertSelectionDetail },
+      { key: "analysis", label: t.canvas.agentAnalyses, state: analysisState },
+      { key: "rebuttal", label: t.canvas.rebuttalStage, state: rebuttalState, detail: rebuttalState === "skipped" ? t.canvas.rebuttalSkipped : t.canvas.rebuttalDetail },
+      { key: "votes", label: t.canvas.boardVotes, state: votesState },
+      { key: "lead", label: t.canvas.leadSynthesis, state: leadState },
+      { key: "report", label: t.canvas.consultationFinished, state: reportState },
+    ];
+    const primaryDimension = routePhase?.data?.primary_dimension;
+    const primaryLabel = primaryDimension ? (t.templates[primaryDimension]?.name || primaryDimension.replace(/_/g, " ")) : "";
+    return (
+      <section aria-labelledby="consultation-journey-title" className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/80 dark:bg-white/[0.02] p-3 sm:p-4 space-y-3">
+        <h3 id="consultation-journey-title" className="text-sm font-bold text-slate-900 dark:text-white">{t.canvas.consultationJourney}</h3>
+        {consultationError && (
+          <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs leading-relaxed text-red-700 dark:text-red-300 break-words">
+            <p className="font-semibold">{t.canvas.consultationFailed}</p>
+            {consultationError !== "Generation stopped." && <p dir="auto" className="mt-1 opacity-90">{consultationError}</p>}
+          </div>
+        )}
+        {consultationCancelled && !consultationError && (
+          <p role="status" className="rounded-xl border border-slate-200 bg-slate-100/70 p-3 text-xs leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">
+            {t.canvas.consultationStopped}
+          </p>
+        )}
+        <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label={t.canvas.consultationJourney}>
+          {stages.map((stage, index) => (
+            <li key={stage.key} className={`min-w-0 rounded-xl border p-3 ${stageStyle(stage.state)} ${index === stages.length - 1 ? "sm:col-span-2" : ""}`}>
+              <div className="flex min-w-0 items-start gap-2.5">
+                <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">
+                  {stage.state === "complete" ? "✓" : stage.state === "failed" ? "!" : index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <h4 className="min-w-0 text-xs font-bold leading-snug break-words">{stage.label}</h4>
+                    <span className="text-[10px] font-medium leading-snug">{stageLabel(stage.state)}</span>
+                  </div>
+                  {stage.detail && <p className="mt-1 text-[11px] leading-relaxed opacity-80 break-words">{stage.detail}</p>}
+                  {stage.key === "router" && primaryLabel && <p className="mt-1 text-[11px] font-semibold leading-relaxed break-words">{primaryLabel}</p>}
+                  {stage.key === "router" && Boolean(routePhase?.data?.expertise_needed?.length) && (
+                    <div className="mt-2">
+                      <p className="text-[10px] font-semibold leading-snug">{t.canvas.expertiseNeeded}</p>
+                      <ul className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+                        {routePhase!.data!.expertise_needed!.map((item, itemIndex) => (
+                          <li key={`${item}-${itemIndex}`} dir="auto" className="max-w-full rounded-full border border-slate-200 bg-white/70 px-2 py-1 text-[10px] leading-snug text-slate-700 break-words dark:border-white/[0.07] dark:bg-black/10 dark:text-slate-200">
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {stage.key === "selection" && roles.length > 0 && (
+                    <ul className="mt-2 grid grid-cols-1 gap-1.5">
+                      {roles.map((role: RoleInfo) => (
+                        <li key={role.key} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200/70 bg-white/70 px-2.5 py-2 text-slate-700 dark:border-white/[0.06] dark:bg-black/10 dark:text-slate-200">
+                          <span className="shrink-0" aria-hidden="true">{role.icon}</span>
+                          <span className="min-w-0">
+                            <span className="block text-[11px] font-semibold leading-snug break-words">{t.agents[role.key]?.title || role.name || role.key}</span>
+                            <span dir="auto" className="block text-[10px] leading-relaxed opacity-75 break-words">{t.agents[role.key]?.role || role.title}{role.description ? ` · ${role.description}` : ""}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {stage.key === "rebuttal" && phaseMap.get("rebuttal")?.roles?.length ? (
+                    <p className="mt-1 text-[10px] leading-relaxed opacity-80 break-words">{phaseMap.get("rebuttal")!.roles!.map((key) => t.agents[key]?.title || roles.find((role) => role.key === key)?.name || key).join(", ")}</p>
+                  ) : null}
+                  {stage.state === "partial" && (phaseMap.get(stage.key === "analysis" ? "independent_analysis" : "rebuttal")?.failed_roles?.length ?? 0) > 0 && (
+                    <p className="mt-1 text-[10px] leading-relaxed break-words">
+                      {t.canvas.agentFailed} {phaseMap.get(stage.key === "analysis" ? "independent_analysis" : "rebuttal")!.failed_roles!.map((key) => t.agents[key]?.title || roles.find((role) => role.key === key)?.name || key).join(", ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  };
 
   const templateLabel =
     t.templates[template]?.name || template.replace(/_BOARD$/, "").replace(/_/g, " ");
@@ -248,6 +400,7 @@ export default function MashwaraResultView({
   // ───────────────────────────────────────────────────────────────────────────
   const renderDeliberationSection = () => (
     <section aria-labelledby="section-mahireen-heading" className="space-y-4">
+      {renderJourney()}
       {isExportMode && (
         <div className="pb-3 mb-2 border-b border-slate-200 dark:border-white/10 flex items-center gap-2">
           <span className="text-xl">👥</span>
@@ -357,7 +510,7 @@ export default function MashwaraResultView({
       )}
 
       {/* Prompt to switch to report when ready (in live interactive mode) */}
-      {!isExportMode && hasReport && doneCount === totalAgents && totalAgents > 0 && onTabChange && (
+      {!isExportMode && hasReport && terminalCount === totalAgents && totalAgents > 0 && onTabChange && (
         <button
           type="button"
           onClick={() => onTabChange("report")}
@@ -404,15 +557,13 @@ export default function MashwaraResultView({
         >
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
             {/* Confidence ring */}
-            <div className="relative flex-shrink-0">
-              <ConfidenceRing value={report.confidence_score ?? 0} colorClass={decStyle.ring} />
+            {hasReportedConfidence && <div className="relative flex-shrink-0">
+              <ConfidenceRing value={report.confidence_score} colorClass={decStyle.ring} />
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className={`text-2xl font-extrabold ${decStyle.pill.split(" ")[1]}`}>
-                  {report.confidence_score}%
-                </span>
+                <span className={`text-2xl font-extrabold ${decStyle.pill.split(" ")[1]}`}>{report.confidence_score}%</span>
                 <span className="text-[9px] text-slate-500 uppercase tracking-wider">{t.canvas.confidence}</span>
               </div>
-            </div>
+            </div>}
             {/* Text info */}
             <div className="min-w-0 flex-1 text-center sm:text-start">
               <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">
@@ -421,11 +572,9 @@ export default function MashwaraResultView({
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mb-3 leading-snug">
                 {report.decision_title || displayDecisionTitle}
               </h1>
-              <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ring-1 ${decStyle.pill}`} aria-label={decStyle.label} title={decStyle.label}>
-                <span>{decStyle.icon}</span>
-                <span className="sm:hidden">{compactDecisionLabel}</span>
-                <span className="hidden sm:inline">{decStyle.label}</span>
-              </span>
+              {report.final_decision ? <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ring-1 ${decStyle.pill}`} aria-label={decStyle.label} title={decStyle.label}>
+                <span>{decStyle.icon}</span><span>{compactDecisionLabel}</span>
+              </span> : <span className="inline-flex rounded-full border border-slate-300 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{t.report.verdictUnavailable}</span>}
             </div>
           </div>
 
@@ -446,8 +595,8 @@ export default function MashwaraResultView({
                       <span className="min-w-0 flex-1 text-start leading-snug text-slate-700 dark:text-slate-300">
                         {roles.find((r) => r.key === agent)?.name || t.agents[agent]?.title || agent}
                       </span>
-                      <span className={`shrink-0 inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-0.5 rounded ${vt.pill}`} aria-label={`${vt.label} · ${v.confidence}%`} title={`${vt.label} · ${v.confidence}%`}>
-                        {vt.icon} <span className="hidden sm:inline">{vt.label} ·</span> {v.confidence}%
+                      <span className={`shrink-0 inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-0.5 rounded ${vt.pill}`} aria-label={vt.label} title={vt.label}>
+                        {vt.icon} <span>{vt.label}</span>{v.confidence_reported === true && typeof v.confidence === "number" && <span>· {v.confidence}%</span>}
                       </span>
                     </div>
                   );
@@ -487,6 +636,8 @@ export default function MashwaraResultView({
             );
           })()}
         </div>
+
+        <DecisionIntelligenceDetails report={report} evidence={reportEvidence} webEvidence={reportWebEvidence} roles={roles} t={t} language={currentLanguage} />
 
         {/* Companion Executive Summary Narration (Phase 5) - Strictly Private Only */}
         {allowAudio && meetingId && !isExportMode && (
@@ -944,7 +1095,7 @@ export default function MashwaraResultView({
           </div>
           {report?.final_decision && (
             <span className={`text-xs font-extrabold px-3 py-1 rounded-full border ${decStyle.pill}`}>
-              {decStyle.icon} {decStyle.label} ({report?.confidence_score}%)
+              {decStyle.icon} {decStyle.label}{hasReportedConfidence ? ` (${report.confidence_score}%)` : ""}
             </span>
           )}
         </div>
@@ -956,7 +1107,7 @@ export default function MashwaraResultView({
             className="rounded-2xl p-5 bg-gradient-to-br from-slate-50 to-white border border-slate-200 shadow-sm space-y-4"
           >
             <div className="flex items-center gap-5">
-              <div className="relative flex-shrink-0">
+              {hasReportedConfidence && <div className="relative flex-shrink-0">
                 <ConfidenceRing value={report.confidence_score ?? 0} colorClass={decStyle.ring} />
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                   <span className={`text-2xl font-extrabold ${decStyle.pill.split(" ")[1]}`}>
@@ -966,7 +1117,7 @@ export default function MashwaraResultView({
                     {t.canvas.confidence}
                   </span>
                 </div>
-              </div>
+              </div>}
               <div className="flex-1 text-start">
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">
                   {templateLabel} • {t.canvas.boardDecision}
@@ -974,9 +1125,9 @@ export default function MashwaraResultView({
                 <h3 className="text-base font-extrabold text-slate-900 mb-2">
                   {report.decision_title || displayDecisionTitle}
                 </h3>
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border ${decStyle.pill}`}>
+                {report.final_decision ? <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border ${decStyle.pill}`}>
                   {decStyle.icon} {decStyle.label}
-                </span>
+                </span> : <span className="text-xs font-semibold text-slate-500">{t.report.verdictUnavailable}</span>}
               </div>
             </div>
 
@@ -998,7 +1149,7 @@ export default function MashwaraResultView({
                         <span className="text-slate-700">
                           {roles.find((r) => r.key === agent)?.name || t.agents[agent]?.title || agent}
                         </span>
-                        <span className="text-slate-400 font-normal">{v.confidence}%</span>
+                        {v.confidence_reported === true && typeof v.confidence === "number" && <span className="text-slate-400 font-normal">{v.confidence}%</span>}
                       </div>
                     );
                   })}
@@ -1008,6 +1159,8 @@ export default function MashwaraResultView({
             )}
           </div>
         )}
+
+        <DecisionIntelligenceDetails report={report} evidence={reportEvidence} webEvidence={reportWebEvidence} roles={roles} t={t} language={currentLanguage} />
 
         {/* 7. Consensus / Debate summary */}
         {report?.debate_summary && (
@@ -1157,8 +1310,8 @@ export default function MashwaraResultView({
                   className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 transition-colors text-xs group"
                 >
                   <div className="min-w-0 pr-2">
-                    <span className="font-medium text-slate-800 group-hover:text-blue-600 block truncate">{src.title || src.domain}</span>
-                    <span className="text-[10px] text-slate-400">{src.domain}</span>
+                  <span className="font-medium text-slate-800 group-hover:text-blue-600 block break-words">{src.title || src.domain}</span>
+                    <span dir="ltr" className="text-[9px] text-slate-400 break-all">{src.url}</span>
                   </div>
                   <span className="text-blue-500 text-xs">↗</span>
                 </a>

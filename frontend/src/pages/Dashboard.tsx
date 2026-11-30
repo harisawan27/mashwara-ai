@@ -14,7 +14,7 @@ import {
   completeAttachment,
   deleteAttachment,
 } from "../api/client";
-import type { RoleInfo } from "../api/client";
+import type { ConsultationPhaseEvent, RoleInfo } from "../api/client";
 import type { AttachmentItem } from "../types/meeting";
 import { isVisibleExpert } from "../utils/roleVisibility";
 import MeetingCanvas from "../components/MeetingCanvas";
@@ -51,8 +51,14 @@ interface ActiveMeetingData {
   template: string;
   decisionTitle: string;
   report?: any;
-  streams?: Record<string, { status: "idle" | "thinking" | "done" | "waiting"; thinking: string; text: string }>;
+  streams?: Record<string, { status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled"; thinking: string; text: string }>;
   rolesInfo?: RoleInfo[];
+  phaseEvents?: ConsultationPhaseEvent[];
+  consultationError?: string;
+  consultationComplete?: boolean;
+  consultationCancelled?: boolean;
+  evidence?: any;
+  webEvidence?: any;
 }
 
 export default function Dashboard() {
@@ -688,8 +694,8 @@ export default function Dashboard() {
             const updatedStreams = { ...prev.streams };
             updatedStreams[agent] = {
               ...updatedStreams[agent],
-              status: status as "idle" | "thinking" | "done" | "waiting",
-              text: message ? message : updatedStreams[agent].text
+              status: status as "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled",
+              text: status === "error" ? updatedStreams[agent].text : message ? message : updatedStreams[agent].text
             };
             return { ...prev, streams: updatedStreams };
           });
@@ -697,29 +703,38 @@ export default function Dashboard() {
         (reportData) => {
           setActiveMeetingData((prev: ActiveMeetingData | null) => {
             if (!prev) return prev;
-            const updatedStreams = { ...(prev.streams || {}) };
-            for (const a in updatedStreams) {
-              updatedStreams[a] = { ...updatedStreams[a], status: "done" };
-            }
-            return { ...prev, streams: updatedStreams, report: reportData };
+            return { ...prev, report: reportData };
           });
         },
         (err) => {
           console.error("Board error:", err);
-          // Mark all in-progress agents as done so canvas stops spinning
           setActiveMeetingData(prev => {
             if (!prev || !prev.streams) return prev;
             const frozen: typeof prev.streams = {};
             for (const key of Object.keys(prev.streams)) {
-              frozen[key] = { ...prev.streams![key], status: "done" };
+              const stream = prev.streams[key];
+              frozen[key] = {
+                ...stream,
+                status: err === "Generation stopped."
+                  ? stream.status === "thinking" || stream.status === "waiting" ? "cancelled" : stream.status
+                  : stream.status === "thinking" || stream.status === "waiting" ? "error" : stream.status,
+              };
             }
-            return { ...prev, streams: frozen };
+            const cancelled = err === "Generation stopped.";
+            return {
+              ...prev,
+              streams: frozen,
+              consultationError: cancelled ? undefined : err,
+              consultationCancelled: cancelled,
+              phaseEvents: (prev.phaseEvents || []).map(event => event.status === "started" && cancelled ? { ...event, status: "cancelled" } : event),
+            };
           });
           setIsProcessing(false);
           isStartingMashwaraRef.current = false;
           if (sessionId) loadSession(sessionId as string);
         },
         () => {
+          setActiveMeetingData(prev => prev ? { ...prev, consultationComplete: Boolean(prev.report) && !prev.consultationError && !prev.consultationCancelled } : prev);
           setIsProcessing(false);
           isStartingMashwaraRef.current = false;
           if (sessionId) loadSession(sessionId as string);
@@ -746,12 +761,24 @@ export default function Dashboard() {
           }
         },
         attachedContextId,
-        undefined, // onEvidence
+        (evidence: any) => {
+          setActiveMeetingData(prev => prev ? { ...prev, evidence } : prev);
+        },
         inheritedSearchMode || webSearchMode,
         inheritedWebEvidence,
         (webEv: any) => {
           // Attach web evidence to the meeting data and user turn
           setActiveMeetingData(prev => prev ? { ...prev, webEvidence: webEv } : prev);
+        },
+        (event: ConsultationPhaseEvent) => {
+          setActiveMeetingData(prev => {
+            if (!prev) return prev;
+            const events = [...(prev.phaseEvents || [])];
+            const index = events.findIndex(item => item.phase === event.phase);
+            if (index >= 0) events[index] = { ...events[index], ...event };
+            else events.push(event);
+            return { ...prev, phaseEvents: events };
+          });
         }
       );
 
@@ -1057,7 +1084,7 @@ export default function Dashboard() {
                               const dbStreamsData = msg.meeting?.streams_data || {};
                               const streamsObj = Object.fromEntries(
                                 Object.entries(dbStreamsData).filter(([k]) => k !== "_roles")
-                              ) as Record<string, { status: "idle" | "thinking" | "done" | "waiting"; thinking: string; text: string }>;
+                              ) as Record<string, { status: "idle" | "thinking" | "done" | "waiting" | "error" | "cancelled"; thinking: string; text: string }>;
 
                               setActiveMeetingData({
                                 id: msg.meeting?.id,
@@ -1065,7 +1092,9 @@ export default function Dashboard() {
                                 decisionTitle: msg.meeting?.prompt || t.canvas.boardMeeting,
                                 report: msg.meeting?.report_data,
                                 rolesInfo: dbStreamsData._roles || [],
-                                streams: streamsObj
+                                streams: streamsObj,
+                                evidence: dbStreamsData._evidence,
+                                webEvidence: dbStreamsData._web_evidence,
                               });
                               setIsCanvasOpen(true);
                             } else if (activeMeetingData) {
@@ -1400,6 +1429,12 @@ export default function Dashboard() {
             decisionTitle={activeMeetingData.decisionTitle}
             rolesInfo={activeMeetingData.rolesInfo}
             meetingId={activeMeetingData.id}
+            phaseEvents={activeMeetingData.phaseEvents}
+            consultationError={activeMeetingData.consultationError}
+            consultationComplete={activeMeetingData.consultationComplete}
+            consultationCancelled={activeMeetingData.consultationCancelled}
+            evidence={activeMeetingData.evidence}
+            webEvidence={activeMeetingData.webEvidence}
           />
         )}
         <TutorialModal isOpen={isTutorialOpen} onClose={handleCloseTutorial} />

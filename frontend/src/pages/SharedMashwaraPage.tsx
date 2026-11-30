@@ -134,7 +134,7 @@ export default function SharedMashwaraPage() {
         "datePublished": data.created_at,
         "description": data.snapshot?.report?.debate_summary || "",
         "verdict": data.snapshot?.report?.final_decision || "",
-        "confidenceScore": data.snapshot?.report?.confidence_score || 0,
+        ...(data.snapshot?.report?.confidence_reported === true && typeof data.snapshot?.report?.confidence_score === "number" ? { "confidenceScore": data.snapshot.report.confidence_score } : {}),
         "experts": (data.snapshot?.experts || []).map((e) => ({
           "@type": "Person",
           "roleName": e.name,
@@ -363,6 +363,8 @@ export default function SharedMashwaraPage() {
             mode="interactive"
             customT={t}
             language={reportLang}
+            evidence={snapshot.evidence}
+            webEvidence={snapshot.web_evidence}
           />
         </div>
 
@@ -405,6 +407,8 @@ export default function SharedMashwaraPage() {
           mode="export"
           customT={t}
           language={reportLang}
+          evidence={snapshot.evidence}
+          webEvidence={snapshot.web_evidence}
         />
       </div>
 
