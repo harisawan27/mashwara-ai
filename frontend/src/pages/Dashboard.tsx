@@ -857,7 +857,7 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
           <div className="w-8 z-10" aria-hidden="true" />
         </nav>
 
-        <main className={`chat-thread ui-scroll-region flex-1 min-w-0 overflow-y-auto ${messages.length === 0 ? "flex flex-col" : ""} p-3 sm:p-6 custom-scrollbar relative`}>
+        <main className={`chat-thread ui-scroll-region flex-1 min-w-0 ${messages.length === 0 ? "flex flex-col overflow-hidden" : "overflow-y-auto"} p-3 sm:p-6 custom-scrollbar relative`}>
           <div className={`max-w-3xl mx-auto w-full min-w-0 ${messages.length === 0 ? "flex-1 flex flex-col justify-start pt-1 sm:pt-0 pb-4 gap-4" : "space-y-6 pb-4"}`}>
             {/* Guest Banner */}
             {!token && (
@@ -893,50 +893,39 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
               </div>
             )}
             {messages.length === 0 && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-1 min-[360px]:px-3 sm:px-4 py-4 sm:py-7">
-                <div className="inline-flex w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5 items-center justify-center mb-3 p-2.5 sm:p-3">
+              <div className="home-welcome min-h-0 flex-1 flex flex-col items-center justify-center text-center px-1 min-[360px]:px-3 sm:px-4 py-2 sm:py-4">
+                <div className="home-welcome-logo inline-flex w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white shadow-md ring-1 ring-slate-900/5 items-center justify-center mb-2 p-2">
                   <img src="/boardroom-ai.svg" alt="Mashwara AI Logo" className="w-full h-full object-contain drop-shadow-sm" />
                 </div>
                 <div className="w-full max-w-3xl">
-                  <h2 className="mx-auto max-w-2xl text-xl font-bold leading-tight text-slate-900 sm:text-2xl dark:text-white">{t.emptyState.title}</h2>
-                  <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-400">{t.emptyState.description}</p>
+                  <h2 className="mx-auto max-w-2xl text-lg font-bold leading-tight text-slate-900 sm:text-xl dark:text-white">{t.emptyState.title}</h2>
+                  <p className="mx-auto mt-1.5 max-w-2xl text-[11px] leading-snug text-slate-600 sm:text-xs dark:text-slate-400">{t.emptyState.description}</p>
 
-                  <ol aria-label={t.emptyState.stepsTitle} className="mt-4 grid grid-cols-1 gap-2 text-start sm:grid-cols-3">
+                  <ol aria-label={t.emptyState.stepsTitle} className="home-welcome-process mt-3 grid grid-cols-3 gap-1.5 text-start sm:gap-2">
                     {t.emptyState.steps.map((step, i) => (
-                      <li key={step.title} className="flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white/75 p-3 dark:border-white/[0.07] dark:bg-white/[0.025]">
-                        <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-xs font-bold text-blue-700 dark:text-blue-300">{i + 1}</span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-semibold leading-snug text-slate-800 dark:text-slate-100">{step.title}</span>
-                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{step.description}</span>
-                        </span>
+                      <li key={step.title} className="min-w-0 rounded-lg border border-slate-200/80 bg-white/75 px-2 py-2 text-center dark:border-white/[0.07] dark:bg-white/[0.025]">
+                        <span aria-hidden="true" className="mx-auto mb-1 flex h-5 w-5 items-center justify-center rounded-md bg-blue-600/10 text-[10px] font-bold text-blue-700 dark:text-blue-300">{i + 1}</span>
+                        <span className="block text-[10px] font-semibold leading-tight text-slate-800 sm:text-[11px] dark:text-slate-100">{step.title}</span>
                       </li>
                     ))}
                   </ol>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                    <button type="button" onClick={() => focusCouncilComposer()} className="min-h-11 w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto dark:focus-visible:ring-offset-slate-950">
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onClick={() => focusCouncilComposer()} className="min-h-10 w-full rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto dark:focus-visible:ring-offset-slate-950">
                       {t.emptyState.startCouncil}
                     </button>
-                    <button type="button" onClick={() => setIsTutorialOpen(true)} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.05]">
+                    <button type="button" onClick={() => setIsTutorialOpen(true)} className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.05]">
                       {t.emptyState.tutorialButton}
                     </button>
                   </div>
 
-                  <h3 className="mt-5 text-xs font-semibold text-slate-700 dark:text-slate-300">{t.emptyState.examplesTitle}</h3>
-                  <div className="mt-2 flex flex-wrap justify-center gap-2">
-                    {t.emptyState.suggestedPrompts.map((q, i) => (
-                      <button key={i} type="button" onClick={() => focusCouncilComposer(q)} className="max-w-full rounded-full border border-slate-200 bg-white px-3.5 py-2 text-start text-xs leading-snug text-slate-600 shadow-sm hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:bg-transparent dark:text-slate-400 dark:hover:text-white dark:shadow-none">
-                        {q}
-                      </button>
-                    ))}
+                  <div className="mx-auto mt-2.5 w-full max-w-xl">
+                    <label htmlFor="welcome-example-prompt" className="sr-only">{t.emptyState.examplesTitle}</label>
+                    <select id="welcome-example-prompt" defaultValue="" onChange={(event) => { if (event.target.value) focusCouncilComposer(event.target.value); event.target.value = ""; }} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200">
+                      <option value="" disabled>{t.emptyState.examplesTitle}</option>
+                      {t.emptyState.suggestedPrompts.map((prompt) => <option key={prompt} value={prompt}>{prompt}</option>)}
+                    </select>
                   </div>
-
-                  <p className="mx-auto mt-3 max-w-2xl text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{t.emptyState.contextDescription}</p>
-                  <details className="mx-auto mt-2 max-w-2xl text-start">
-                    <summary className="min-h-11 cursor-pointer content-center text-xs font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:text-white">{t.emptyState.privacyTitle}</summary>
-                    <p className="rounded-xl border border-slate-200 bg-white/70 p-3 text-[11px] leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">{t.emptyState.privacyDescription}</p>
-                  </details>
-                  <p className="mx-auto mt-2 max-w-2xl text-[10px] leading-relaxed text-slate-500 dark:text-slate-500">{t.emptyState.professionalNote}</p>
                 </div>
               </div>
             )}

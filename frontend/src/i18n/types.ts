@@ -250,6 +250,7 @@ export interface TranslationSchema {
   tutorial: {
     guideTitle?: string;
     stepOf?: string;
+    previewLabel: string;
     skip?: string;
     back: string;
     next: string;

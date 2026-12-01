@@ -663,6 +663,12 @@ html[lang="ur"] :where(h1, h2, h3, h4),
   .composer-attachments { max-height: min(18dvh, 4rem); }
 }
 
+@media (max-height: 650px) {
+  .home-welcome { justify-content: flex-start; }
+  .home-welcome-logo,
+  .home-welcome-process { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
