@@ -101,6 +101,15 @@ ALLOWED_MIME_TYPES = {
     "image/webp",
 }
 
+
+def get_attachment_mime_type(filename: str) -> str:
+    """Return the canonical MIME type for an attachment's allowlisted extension."""
+    extension = os.path.splitext(os.path.basename(filename.lower()))[1]
+    mime_type = ALLOWED_EXTENSIONS.get(extension)
+    if not mime_type:
+        raise ValueError(f"Unsupported attachment file type '{extension or '(none)'}'.")
+    return mime_type
+
 # Disallowed extensions (explicit blacklist for safety)
 BLOCKED_EXTENSIONS = {
     ".html", ".htm", ".svg", ".zip", ".rar", ".7z", ".tar", ".gz",

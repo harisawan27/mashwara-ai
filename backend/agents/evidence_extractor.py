@@ -20,11 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from agents.board_config import SEARCH_MODEL
-from tools.storage import storage_client
+from tools.storage import get_attachment_mime_type, storage_client
 from models.attachment import AttachmentContext, Attachment
 
 logger = logging.getLogger("mashwara_ai.evidence")
 
+
+def _get_file_search_mime_type(filename: str) -> str:
+    """Return the canonical allowlisted MIME type for Gemini File Search."""
+    return get_attachment_mime_type(filename)
 
 def _sanitize_text(text: str) -> str:
     """Sanitizes text extracted from untrusted user documents."""
@@ -226,7 +230,8 @@ async def ingest_attachment_to_store(
             file_search_store_name=store_name,
             file=temp_path,
             config=genai_types.UploadToFileSearchStoreConfig(
-                display_name=attachment.display_filename
+                display_name=attachment.display_filename,
+                mime_type=_get_file_search_mime_type(attachment.display_filename),
             )
         )
         doc_name = getattr(operation, "name", store_name)
@@ -559,7 +564,10 @@ def extract_evidence_pack(
                 op = client.file_search_stores.upload_to_file_search_store(
                     file_search_store_name=context.gemini_store_name,
                     file=temp_path,
-                    config=genai_types.UploadToFileSearchStoreConfig(display_name=att.display_filename)
+                    config=genai_types.UploadToFileSearchStoreConfig(
+                        display_name=att.display_filename,
+                        mime_type=_get_file_search_mime_type(att.display_filename),
+                    )
                 )
                 att.gemini_file_name = getattr(op, "name", context.gemini_store_name)
                 att.status = "ready"
