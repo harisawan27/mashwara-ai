@@ -21,7 +21,14 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "default-mashwara-jwt-secret-key-change-in-prod")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "43200")) # 30 days
+MIN_ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 24 * 60
+# Keep sign-in sessions persistent for at least 30 days. Operators may extend
+# the lifetime, but a lower environment value must not silently shorten it.
+def access_token_expiry_minutes(configured: str | None) -> int:
+    configured_minutes = int(configured) if configured is not None else MIN_ACCESS_TOKEN_EXPIRE_MINUTES
+    return max(MIN_ACCESS_TOKEN_EXPIRE_MINUTES, configured_minutes)
+
+ACCESS_TOKEN_EXPIRE_MINUTES = access_token_expiry_minutes(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES"))
 
 def verify_password(plain_password: str, hashed_password: str | None) -> bool:
     """Verify password with direct bcrypt check and pwd_context fallback.

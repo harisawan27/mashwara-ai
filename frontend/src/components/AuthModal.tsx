@@ -11,9 +11,10 @@ interface AuthModalProps {
   isOpen?: boolean;
   onClose?: () => void;
   onSuccess?: () => void;
+  notice?: string;
 }
 
-export default function AuthModal({ isOpen = true, onClose, onSuccess }: AuthModalProps) {
+export default function AuthModal({ isOpen = true, onClose, onSuccess, notice }: AuthModalProps) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -242,6 +243,11 @@ export default function AuthModal({ isOpen = true, onClose, onSuccess }: AuthMod
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             {isLogin ? t.auth.signInSubtitle : t.auth.signUpSubtitle}
           </p>
+          {notice && (
+            <p role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs leading-relaxed text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
+              {notice}
+            </p>
+          )}
         </div>
 
         {/* Error Alert */}

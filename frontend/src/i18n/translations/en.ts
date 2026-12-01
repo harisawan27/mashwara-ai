@@ -51,6 +51,7 @@ export const en: TranslationSchema = {
     dontHaveAccount: "Don't have an account? Sign up",
     alreadyHaveAccount: "Already have an account? Sign in",
     authFailed: "Authentication failed. Please check your credentials.",
+    sessionExpired: "Your sign-in session expired. Sign in again to reopen your saved chats.",
     reqNotMet: "Please ensure your password meets all requirements.",
   },
   guest: {

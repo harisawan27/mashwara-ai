@@ -51,6 +51,7 @@ export const romanUrdu: TranslationSchema = {
     dontHaveAccount: "Account nahi hai? Naya account banayein",
     alreadyHaveAccount: "Pehle se account hai? Sign in karein",
     authFailed: "Sign in nahi ho saka. Email aur Password dobara check karein.",
+    sessionExpired: "Aapka sign-in session khatam ho gaya hai. Saved chats dobara kholne ke liye sign in karein.",
     reqNotMet: "Password ki tamam requirements poori karein.",
   },
   guest: {

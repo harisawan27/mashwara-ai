@@ -13,6 +13,13 @@ import { readConsultationResponse } from "./sse";
 // Axios instance (for non-streaming calls like health check)
 // ---------------------------------------------------------------------------
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+export const AUTH_SESSION_EXPIRED_EVENT = "mashwara:auth-session-expired";
+
+function notifyExpiredAuthenticatedRequest(status: number) {
+  if (status === 401 && localStorage.getItem("token")) {
+    window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+  }
+}
 
 export function getGuestScopeHeaders(): Record<string, string> {
   const token = localStorage.getItem("token");
@@ -39,6 +46,16 @@ const apiClient = axios.create({
   timeout: 120_000,
   headers: { "Content-Type": "application/json" },
 });
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = String(error.config?.url || "");
+    const isAuthAttempt = /\/auth\/(login|register|google)(?:\?|$)/.test(url);
+    if (!isAuthAttempt) notifyExpiredAuthenticatedRequest(error.response?.status);
+    return Promise.reject(error);
+  },
+);
 
 // Interceptor to inject JWT token or guest scope credentials
 apiClient.interceptors.request.use((config) => {
@@ -151,6 +168,8 @@ export async function streamChat(
         signal: abortSignal,
       }
     );
+
+    notifyExpiredAuthenticatedRequest(response.status);
 
     await readConsultationResponse(response, (data) => {
       switch (data.type) {
@@ -429,6 +448,8 @@ export async function streamStandardMessage(
       }),
       signal: abortSignal,
     });
+
+    notifyExpiredAuthenticatedRequest(response.status);
 
     if (!response.ok) {
       const text = await response.text();

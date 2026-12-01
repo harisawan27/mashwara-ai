@@ -49,6 +49,7 @@ export interface TranslationSchema {
     dontHaveAccount: string;
     alreadyHaveAccount: string;
     authFailed: string;
+    sessionExpired: string;
     reqNotMet: string;
   };
   guest: {

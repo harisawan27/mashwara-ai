@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -61,7 +61,7 @@ interface ActiveMeetingData {
   webEvidence?: any;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ requireSignIn = false }: { requireSignIn?: boolean }) {
   const token = useAuthStore((state) => state.token);
   const setUser = useAuthStore((state) => state.setUser);
   const fetchSessions = useSessionStore((state) => state.fetchSessions);
@@ -70,10 +70,11 @@ export default function Dashboard() {
   const updateSessionTitle = useSessionStore((state) => state.updateSessionTitle);
   const { sessionId: routeSessionId } = useParams<{ sessionId?: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const abortControllerRef = useRef<AbortController | null>(null);
   const { t, isRTL } = useTranslation();
   
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(requireSignIn);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState("AUTO");
@@ -106,13 +107,13 @@ export default function Dashboard() {
           loadSession(routeSessionId);
         }
       } else {
-        navigate("/", { replace: true });
+        navigate("/signin", { replace: true, state: { returnTo: location.pathname } });
       }
     } else if (activeSessionId && !routeSessionId) {
       setActiveSessionId(undefined);
       setMessages([]);
     }
-  }, [routeSessionId, token]);
+  }, [routeSessionId, token, location.pathname]);
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -132,11 +133,16 @@ export default function Dashboard() {
   const endOfChatRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isStartingMashwaraRef = useRef(false);
+  const authSuccessRedirectRef = useRef<string | null>(null);
 
   const [attachmentContextId, setAttachmentContextId] = useState<string | null>(null);
   const [attachedFiles, setAttachedFiles] = useState<AttachmentItem[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isVoiceActive, setIsVoiceActive] = useState(false);
+
+  useEffect(() => {
+    if (requireSignIn) setIsAuthModalOpen(true);
+  }, [requireSignIn]);
 
   // ── Composer Plus Menu state ─────────────────────────────────────────────
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -1456,10 +1462,21 @@ export default function Dashboard() {
         {/* Auth Modal triggered on-demand for guests */}
         <AuthModal
           isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
+          notice={(location.state as { sessionExpired?: boolean } | null)?.sessionExpired ? t.auth.sessionExpired : undefined}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            const successDestination = authSuccessRedirectRef.current;
+            authSuccessRedirectRef.current = null;
+            if (successDestination) navigate(successDestination, { replace: true, state: null });
+            else if (location.pathname === "/signin") navigate("/", { replace: true, state: null });
+          }}
           onSuccess={() => {
             setIsAuthModalOpen(false);
             fetchSessions();
+            if (location.pathname === "/signin") {
+              const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+              authSuccessRedirectRef.current = returnTo || "/";
+            }
           }}
         />
       </div>
