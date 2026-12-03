@@ -6,6 +6,24 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" href="/favicon.ico" />
+    <script>
+      (() => {
+        let savedLanguage = null;
+        try {
+          savedLanguage = window.localStorage.getItem("mashwara_language");
+        } catch {
+          // New users default to Urdu, so preload the Urdu font in that case.
+        }
+        const fontHint = document.createElement("link");
+        fontHint.rel = savedLanguage === "en" || savedLanguage === "roman-ur" ? "prefetch" : "preload";
+        fontHint.href = "/fonts/Jameel-Noori-Nastaleeq.ttf";
+        fontHint.as = "font";
+        fontHint.type = "font/ttf";
+        fontHint.crossOrigin = "anonymous";
+        fontHint.fetchPriority = "low";
+        document.head.appendChild(fontHint);
+      })();
+    </script>
     <meta name="theme-color" content="#06080f" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
 

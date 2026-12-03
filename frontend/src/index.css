@@ -14,7 +14,7 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-urdu: 'Noto Sans Arabic', sans-serif;
+  --font-urdu: 'Jameel Noori Nastaleeq', serif;
 
   /* Template accent colors */
   --color-accent-blue: #818cf8;
@@ -348,17 +348,26 @@ html.dark .dot-pattern {
 }
 
 /* -------------------------------------------------------------------------
-   Urdu Typography: Noto Sans Arabic
+   Urdu Typography: Jameel Noori Nastaleeq
    ------------------------------------------------------------------------- */
 :root {
   --app-height: 100dvh;
-  --font-urdu: 'Noto Sans Arabic', sans-serif;
+  --font-urdu: 'Jameel Noori Nastaleeq', serif;
+}
+
+@font-face {
+  font-family: 'Jameel Noori Nastaleeq';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Jameel-Noori-Nastaleeq.ttf') format('truetype');
 }
 
 html[lang="ur"],
 html.lang-ur,
 [dir="rtl"] {
-  font-family: 'Noto Sans Arabic', sans-serif;
+  font-family: var(--font-urdu);
+  line-height: 2.1;
   letter-spacing: normal !important;
   word-spacing: 0.08em;
 }
@@ -366,8 +375,8 @@ html.lang-ur,
 html[lang="ur"] body,
 html.lang-ur body,
 [dir="rtl"] body {
-  font-family: 'Noto Sans Arabic', sans-serif;
-  line-height: 1.6;
+  font-family: var(--font-urdu);
+  line-height: 2.1;
   letter-spacing: normal !important;
   word-spacing: 0.08em;
 }
@@ -393,7 +402,36 @@ html.lang-ur [class*="tracking-"],
 }
 
 .font-urdu {
-  font-family: 'Noto Sans Arabic', sans-serif !important;
+  font-family: var(--font-urdu) !important;
+  line-height: 2.1;
+}
+
+/* Sidebar labels need a little extra room for Urdu Nastaliq without changing
+   the height or wrapping behavior of English and Roman Urdu controls. */
+.urdu-sidebar-action {
+  min-height: 3.5rem;
+  height: auto;
+  padding-block: 0.65rem;
+  line-height: 2 !important;
+  white-space: normal !important;
+  word-spacing: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.urdu-sidebar-label {
+  font-family: var(--font-urdu);
+  font-size: 1rem;
+  font-weight: 400;
+  font-synthesis: none;
+  direction: rtl;
+  display: block;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  line-height: 2.2;
 }
 
 /* Headings in Urdu: clean compact UI line-height */
@@ -409,8 +447,8 @@ html[lang="ur"] h6,
 .lang-ur h4,
 .lang-ur h5,
 .lang-ur h6 {
-  font-family: 'Noto Sans Arabic', sans-serif;
-  line-height: 1.45;
+  font-family: var(--font-urdu);
+  line-height: 1.85;
 }
 
 /* Buttons, inputs, and form controls in Urdu */
@@ -423,7 +461,8 @@ html[lang="ur"] select,
 .lang-ur textarea,
 .lang-ur select,
 [dir="rtl"] button {
-  font-family: 'Noto Sans Arabic', sans-serif;
+  font-family: var(--font-urdu);
+  min-height: 2.5rem;
 }
 
 /* Exclusions: Technical Latin terms (AI, PDF, Google, Email, Password, URLs), code blocks, passwords, emails */
