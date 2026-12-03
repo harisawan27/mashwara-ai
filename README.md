@@ -23,29 +23,29 @@
   <img alt="Vercel" src="https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel&logoColor=white" />
 </p>
 
-> **Track Winner — Alibaba Cloud AI Hackathon Pakistan 2026**<br />
-> Urdu & Regional Language Tech · **Team DuoLogic**<br />
+> **Created and built independently by [Muhammad Haris Awan](https://github.com/harisawan27)**<br />
+> **Track Winner — Alibaba Cloud AI Hackathon Pakistan 2026** · Urdu & Regional Language Tech<br />
 > **US$2,000 prize + US$1,000 in Alibaba Cloud credits** · [See the award and organizer coverage](#recognition)
 
 ## Recognition
 
-Mashwara AI, developed by **Team DuoLogic**, won the **Urdu & Regional Language Tech** track at the **Alibaba Cloud AI Hackathon Pakistan 2026** national final in **Islamabad on 24 October 2026**.
+Mashwara AI was conceived, designed, built, and presented independently by **Muhammad Haris Awan**. It won the **Urdu & Regional Language Tech** track at the **Alibaba Cloud AI Hackathon Pakistan 2026** national final in **Islamabad on 24 October 2026**.
 
 | Recognition | Details |
 |---|---|
 | Award | Track Winner — Urdu & Regional Language Tech |
-| Team | DuoLogic |
+| Creator | Muhammad Haris Awan |
 | Cash prize | US$2,000 |
 | Cloud credits | US$1,000 in Alibaba Cloud credits |
 | National final | 24 October 2026 · Islamabad, Pakistan |
 
 The hackathon was organized by **Bano Qabil, Alkhidmat Foundation Pakistan, Cognix, and Alibaba Cloud**. The organizers describe it as **Pakistan's largest AI hackathon**, as shown in their official grand-finale coverage below.
 
-![Team DuoLogic receiving the Urdu and Regional Language Tech track award at the Alibaba Cloud AI Hackathon Pakistan 2026 national final in Islamabad](docs/media/duologic-hackathon-award-2026.jpg)
+![Award presentation for the Urdu and Regional Language Tech track at the Alibaba Cloud AI Hackathon Pakistan 2026 national final in Islamabad](docs/media/duologic-hackathon-award-2026.jpg)
 
 **Official organizer post:** [View the award announcement on Instagram](https://www.instagram.com/p/DfAA6k9jBKa/)
 
-*Photo and video: official organizer posts supplied by Team DuoLogic.*
+*Photo and video: official organizer posts.*
 
 ## Why Mashwara exists
 
@@ -360,13 +360,13 @@ The root `Dockerfile` builds the Python 3.11 API for Cloud Run. The frontend inc
 
 ## Project journey
 
-Mashwara AI began as a Team DuoLogic project for the Alibaba Cloud AI Hackathon Pakistan 2026, where the team won the Urdu & Regional Language Tech track. The team is now refining the platform for the DevFest Pakistan 2026 Buildathon as its next milestone.
+Mashwara AI began with Haris Awan's idea and was developed independently through the national-final presentation, where it won the Urdu & Regional Language Tech track. He is now refining the product for the DevFest Pakistan 2026 Buildathon as its next milestone.
 
 The current build deepens that same scope through contextual expert routing, private document evidence, current web research, browser-native voice input, multi-round deliberation, and transparent decision reports. Each addition serves the original goal: help people reason through consequential choices with more perspectives and clearer next steps.
 
-## Team DuoLogic
+## Creator
 
-Mashwara AI is a **team project by DuoLogic**, led by **[@harisawan27](https://github.com/harisawan27)** as team lead. The team's work spans product UX, multilingual interaction, agent orchestration, evidence pipelines, realtime streaming, authentication, and deployment.
+Mashwara AI is an independent project by **[Muhammad Haris Awan](https://github.com/harisawan27)**. He has taken it from the original idea through product design, multilingual UX, agent orchestration, evidence pipelines, realtime streaming, authentication, deployment, and presentation.
 
 ## Roadmap
 
