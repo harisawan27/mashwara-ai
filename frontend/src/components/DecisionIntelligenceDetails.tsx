@@ -29,6 +29,25 @@ export default function DecisionIntelligenceDetails({ report, evidence, webEvide
   const participants = Array.isArray(consultation?.participants) ? consultation.participants : [];
   const sources = Array.isArray(webEvidence?.sources) ? webEvidence.sources : (report?.web_sources || []);
   const claims = Array.isArray(webEvidence?.claims) ? webEvidence.claims : [];
+  const documentSourceCandidates = [
+    evidence?.attachments,
+    evidence?.sources,
+    report?.evidence_sources,
+    report?.evidence?.attachments,
+    report?.evidence?.sources,
+  ].flatMap((items) => Array.isArray(items) ? items : []);
+  const documentSources: any[] = [];
+  const seenDocumentSources = new Set<string>();
+  for (const rawSource of documentSourceCandidates) {
+    const source = typeof rawSource === "string" ? { filename: rawSource } : rawSource;
+    const filename = textValue(source?.filename || source?.display_filename);
+    if (!filename) continue;
+    const sourceId = textValue(source?.attachment_id || source?.id);
+    const sourceKey = sourceId || `${filename.toLocaleLowerCase()}|${textValue(source?.mime_type)}|${source?.size_bytes || ""}`;
+    if (seenDocumentSources.has(sourceKey)) continue;
+    seenDocumentSources.add(sourceKey);
+    documentSources.push({ ...source, filename });
+  }
   const sourcesById = new Map(sources.map((source: any) => [source.id, source]));
   const documentGroups = [
     { key: "evidence_items", title: copy.extractedDocumentEvidence, entries: Array.isArray(evidence?.evidence_items) ? evidence.evidence_items.map((item: any) => ({ text: item.excerpt, filenames: [item.source_filename], locator: item.locator })) : [] },
@@ -45,7 +64,7 @@ export default function DecisionIntelligenceDetails({ report, evidence, webEvide
   const round2 = consultation?.round2;
   const roleName = (roleId: string) => roles.find((role) => (role.key || role.role_id) === roleId)?.name || t.agents?.[roleId]?.title || roleId;
   const isUrdu = language === "ur";
-  const hasEvidence = sources.length > 0 || claims.length > 0 || documentGroups.length > 0 || researchUncertainties.length > 0;
+  const hasEvidence = sources.length > 0 || claims.length > 0 || documentSources.length > 0 || documentGroups.length > 0 || researchUncertainties.length > 0;
 
   return (
     <div className="space-y-4" dir={isUrdu ? "rtl" : "ltr"}>
@@ -103,6 +122,29 @@ export default function DecisionIntelligenceDetails({ report, evidence, webEvide
       {hasEvidence && (
         <section data-pdf-section="decision-evidence" aria-labelledby="decision-evidence-title" className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.02] p-4 sm:p-5 space-y-4">
           <h3 id="decision-evidence-title" className="text-sm font-bold text-slate-900 dark:text-white">{copy.evidenceAndSources}</h3>
+          {documentSources.length > 0 && <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-200">{copy.attachedDocuments}</h4>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {documentSources.map((document: any, index: number) => {
+                const extension = document.filename.includes(".") ? document.filename.split(".").pop()?.toUpperCase() : "";
+                const sizeBytes = Number(document.size_bytes) || 0;
+                const sizeLabel = sizeBytes > 0
+                  ? sizeBytes < 1024 * 1024
+                    ? `${Math.max(1, Math.round(sizeBytes / 1024))} KB`
+                    : `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                  : "";
+                return <li key={document.attachment_id || `${document.filename}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-black/10 px-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-blue-700 dark:text-blue-300" aria-hidden="true">
+                    <UiIcon name="document" className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span dir="auto" className="block break-all text-xs font-semibold text-slate-800 dark:text-slate-100">{document.filename}</span>
+                    {(extension || sizeLabel) && <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">{[extension, sizeLabel].filter(Boolean).join(" · ")}</span>}
+                  </span>
+                </li>;
+              })}
+            </ul>
+          </div>}
           {claims.length > 0 && <div className="space-y-2">
             {claims.map((claim: any, index: number) => {
               const grounded = claim.confidence === "grounded";

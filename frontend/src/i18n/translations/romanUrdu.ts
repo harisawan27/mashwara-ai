@@ -240,6 +240,7 @@ export const romanUrdu: TranslationSchema = {
     targetedChallenge: "Round 2 challenge",
     finalPosition: "Aakhri mauqif",
     evidenceAndSources: "Shawahid aur zaraye",
+    attachedDocuments: "Attach ki hui documents",
     extractedDocumentEvidence: "Document se niklay shawahid",
     grounded: "Zariye se tasdeeq shuda",
     unverified: "Ghair tasdeeq shuda",

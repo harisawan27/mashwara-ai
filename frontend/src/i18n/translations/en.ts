@@ -240,6 +240,7 @@ export const en: TranslationSchema = {
     targetedChallenge: "Round 2 challenge",
     finalPosition: "Final position",
     evidenceAndSources: "Evidence and sources",
+    attachedDocuments: "Attached documents",
     extractedDocumentEvidence: "Extracted document evidence",
     grounded: "Grounded",
     unverified: "Unverified",

@@ -228,6 +228,7 @@ export interface TranslationSchema {
     targetedChallenge: string;
     finalPosition: string;
     evidenceAndSources: string;
+    attachedDocuments: string;
     extractedDocumentEvidence: string;
     grounded: string;
     unverified: string;

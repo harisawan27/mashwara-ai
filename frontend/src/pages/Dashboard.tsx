@@ -122,20 +122,6 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
   };
   
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
-  const [areExamplePromptsOpen, setAreExamplePromptsOpen] = useState(false);
-  const examplePromptListRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!areExamplePromptsOpen) return;
-    const frame = requestAnimationFrame(() => {
-      examplePromptListRef.current?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        block: "nearest",
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [areExamplePromptsOpen]);
-
   const [isConveneBoardSelected, setIsConveneBoardSelected] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const templateButtonRef = useRef<HTMLButtonElement>(null);
@@ -399,15 +385,6 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
 
   const handleCloseTutorial = () => {
     setIsTutorialOpen(false);
-  };
-
-  const focusCouncilComposer = (prompt?: string) => {
-    if (prompt !== undefined) setInput(prompt);
-    setIsConveneBoardSelected(true);
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-      textareaRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
-    });
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -870,7 +847,7 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
           <div className="w-8 z-10" aria-hidden="true" />
         </nav>
 
-        <main className={`chat-thread ui-scroll-region flex-1 min-w-0 ${messages.length === 0 ? "flex flex-col overflow-hidden" : "overflow-y-auto"} p-3 sm:p-6 custom-scrollbar relative`}>
+        <main className={`chat-thread ui-scroll-region flex-1 min-w-0 overflow-y-auto ${messages.length === 0 ? "flex flex-col" : ""} p-3 sm:p-6 custom-scrollbar relative`}>
           <div className={`max-w-3xl mx-auto w-full min-w-0 ${messages.length === 0 ? "flex-1 flex flex-col justify-start pt-1 sm:pt-0 pb-4 gap-4" : "space-y-6 pb-4"}`}>
             {/* Guest Banner */}
             {!token && (
@@ -906,71 +883,22 @@ export default function Dashboard({ requireSignIn = false }: { requireSignIn?: b
               </div>
             )}
             {messages.length === 0 && (
-              <div className={`home-welcome min-h-0 flex-1 flex flex-col items-center overflow-x-hidden px-2 min-[360px]:px-3 sm:px-5 py-3 sm:py-6 ${areExamplePromptsOpen ? "justify-start overflow-y-auto overscroll-contain" : "justify-center overflow-y-hidden"}`}>
-                <div className="home-welcome-logo inline-flex w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white shadow-lg shadow-blue-950/10 ring-1 ring-slate-900/5 items-center justify-center mb-4 p-2.5 dark:shadow-black/25">
+              <div className="flex-1 flex flex-col items-center justify-center text-center animate-fade-in px-1 min-[360px]:px-3 sm:px-4 py-4 sm:py-8">
+                <div className="inline-flex w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5 items-center justify-center mb-4 sm:mb-5 p-2.5 sm:p-3">
                   <img src="/boardroom-ai.svg" alt="Mashwara AI Logo" className="w-full h-full object-contain drop-shadow-sm" />
                 </div>
-                <div className="w-full max-w-3xl min-w-0">
-                  <h2 className="mx-auto max-w-2xl break-words text-balance text-[clamp(1.6rem,4.4vw,2.75rem)] font-bold leading-[1.18] tracking-tight text-slate-950 dark:text-white">{t.emptyState.title}</h2>
-                  <p className="mx-auto mt-3 max-w-2xl break-words text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">{t.emptyState.description}</p>
-
-                  <ol aria-label={t.emptyState.stepsTitle} className="home-welcome-process mt-6 grid grid-cols-3 gap-2 text-start sm:gap-3">
-                    {t.emptyState.steps.map((step, i) => (
-                      <li key={step.title} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white/80 px-2.5 py-3 text-center shadow-sm shadow-slate-950/[0.025] dark:border-white/[0.08] dark:bg-white/[0.035]">
-                        <span aria-hidden="true" className="mx-auto mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/10 text-xs font-bold text-blue-700 dark:text-blue-300">{i + 1}</span>
-                        <span className="block break-words text-xs font-semibold leading-snug text-slate-800 sm:text-sm dark:text-slate-100">{step.title}</span>
-                      </li>
-                    ))}
-                  </ol>
-
-                  <div className="mx-auto mt-5 flex w-full max-w-xl flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
-                    <button type="button" onClick={() => focusCouncilComposer()} className="inline-flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-md shadow-blue-900/15 transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto sm:min-w-40 dark:focus-visible:ring-offset-slate-950">
-                      {t.emptyState.startCouncil}
-                    </button>
-                    <button type="button" onClick={() => setIsTutorialOpen(true)} className="inline-flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl border border-slate-200 bg-white/70 px-5 py-3 text-center text-sm font-medium leading-snug text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/10 dark:bg-white/[0.025] dark:text-slate-300 dark:hover:bg-white/[0.06] sm:w-auto">
-                      {t.emptyState.tutorialButton}
-                    </button>
-                  </div>
-
-                  <div className="home-scenarios mx-auto mt-3 w-full max-w-2xl min-w-0 text-start">
-                    <button
-                      id="welcome-example-toggle"
-                      type="button"
-                      aria-expanded={areExamplePromptsOpen}
-                      aria-controls="welcome-example-list"
-                      onClick={() => setAreExamplePromptsOpen(open => !open)}
-                      className="group flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-200 dark:hover:bg-white/[0.05]"
-                    >
-                      <span className="min-w-0 flex-1 break-words leading-snug">{t.emptyState.examplesTitle}</span>
-                      <svg className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${areExamplePromptsOpen ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-                    {areExamplePromptsOpen && (
-                      <div
-                        id="welcome-example-list"
-                        ref={examplePromptListRef}
-                        role="group"
-                        aria-labelledby="welcome-example-toggle"
-                        className="mt-1 grid grid-cols-1 gap-2 rounded-2xl border border-slate-200/80 bg-white/80 p-2 shadow-lg shadow-slate-950/[0.06] sm:grid-cols-2 sm:p-2.5 dark:border-white/[0.08] dark:bg-slate-950/95 dark:shadow-black/20"
-                      >
-                        {t.emptyState.suggestedPrompts.map((prompt) => (
-                          <button
-                            key={prompt}
-                            type="button"
-                            onClick={() => {
-                              setAreExamplePromptsOpen(false);
-                              focusCouncilComposer(prompt);
-                            }}
-                            className="group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-slate-200/70 bg-white px-3 py-3 text-start text-xs font-medium leading-relaxed text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/[0.07] dark:bg-white/[0.025] dark:text-slate-200 dark:hover:border-blue-400/30 dark:hover:bg-blue-500/[0.08] sm:text-sm"
-                          >
-                            <span className="min-w-0 flex-1 break-words">{prompt}</span>
-                            <UiIcon name={isRTL ? "chevronLeft" : "chevronRight"} className="h-4 w-4 text-slate-400 transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-300" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-2">{t.emptyState.title}</h2>
+                <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto text-xs sm:text-sm leading-relaxed">
+                  {isRTL ? <><LocalizedBrand firstClassName="font-medium text-slate-600 dark:text-slate-400" aiClassName="text-[#2563EB] font-black" className="mx-1" /> آپ کے معاملے کو مختلف ماہرین کی نظر سے دیکھ کر آپ کو متوازن اور قابلِ عمل مشورہ دے گا۔</> : t.emptyState.description}
+                </p>
+                <button type="button" onClick={() => setIsTutorialOpen(true)} className="mb-6 mx-auto max-w-full flex items-center justify-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 border border-blue-500/20 transition-all group font-medium text-[11px] min-[360px]:text-xs sm:text-sm leading-tight">
+                  <span className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full bg-blue-500 text-white flex items-center justify-center">▶</span>
+                  <span className="min-w-0 text-start leading-relaxed">{t.emptyState.tutorialButton}</span>
+                </button>
+                <div className="flex flex-wrap gap-2 justify-center max-w-2xl mx-auto">
+                  {t.emptyState.suggestedPrompts.map((q, i) => (
+                    <button key={`${q}-${i}`} type="button" onClick={() => setInput(q)} className={`max-w-full px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:border-blue-500/50 hover:bg-blue-500/10 transition-all shadow-sm dark:shadow-none bg-white dark:bg-transparent break-words ${isRTL ? "urdu-scenario-chip" : ""}`}>"{q}"</button>
+                  ))}
                 </div>
               </div>
             )}

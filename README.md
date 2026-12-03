@@ -12,8 +12,6 @@
 
 <p align="center">
   <a href="https://mashwara-ai.vercel.app"><strong>Try the live app</strong></a>
-  &nbsp;&middot;&nbsp;
-  <a href="https://github.com/harisawan27/mashwara-ai"><strong>View the repository</strong></a>
 </p>
 
 <p align="center">
@@ -27,9 +25,9 @@
 
 > **Track Winner — Alibaba Cloud AI Hackathon Pakistan 2026**<br />
 > Urdu & Regional Language Tech · **Team DuoLogic**<br />
-> **US$2,000 prize + US$1,000 in Alibaba Cloud credits** · [See the award and organizer coverage](#hackathon-recognition)
+> **US$2,000 prize + US$1,000 in Alibaba Cloud credits** · [See the award and organizer coverage](#recognition)
 
-## Hackathon recognition
+## Recognition
 
 Mashwara AI, developed by **Team DuoLogic**, won the **Urdu & Regional Language Tech** track at the **Alibaba Cloud AI Hackathon Pakistan 2026** national final in **Islamabad on 24 October 2026**.
 
@@ -45,7 +43,7 @@ The hackathon was organized by **Bano Qabil, Alkhidmat Foundation Pakistan, Cogn
 
 ![Team DuoLogic receiving the Urdu and Regional Language Tech track award at the Alibaba Cloud AI Hackathon Pakistan 2026 national final in Islamabad](docs/media/duologic-hackathon-award-2026.jpg)
 
-**Organizer video:** [Watch “From Karachi to Islamabad — A Journey of Excellence!”](docs/media/duologic-organizer-recap-2026.mp4)
+**Official organizer post:** [View the award announcement on Instagram](https://www.instagram.com/p/DfAA6k9jBKa/)
 
 *Photo and video: official organizer posts supplied by Team DuoLogic.*
 
@@ -360,9 +358,9 @@ The current production path is intentionally small:
 
 The root `Dockerfile` builds the Python 3.11 API for Cloud Run. The frontend includes Vercel SPA rewrites and an auto-updating PWA configuration.
 
-## From hackathon to public launch
+## Project journey
 
-Built by Team DuoLogic for the Alibaba Cloud AI Hackathon Pakistan 2026, Mashwara began as an agentic AI planning and advisory platform focused on local languages and accessible guidance for people who may not have affordable access to professional or peer advice.
+Mashwara AI began as a Team DuoLogic project for the Alibaba Cloud AI Hackathon Pakistan 2026, where the team won the Urdu & Regional Language Tech track. The team is now refining the platform for the DevFest Pakistan 2026 Buildathon as its next milestone.
 
 The current build deepens that same scope through contextual expert routing, private document evidence, current web research, browser-native voice input, multi-round deliberation, and transparent decision reports. Each addition serves the original goal: help people reason through consequential choices with more perspectives and clearer next steps.
 

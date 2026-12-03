@@ -369,7 +369,7 @@ html.lang-ur,
   font-family: var(--font-urdu);
   line-height: 2.1;
   letter-spacing: normal !important;
-  word-spacing: 0.08em;
+  word-spacing: 0.14em;
 }
 
 html[lang="ur"] body,
@@ -378,18 +378,7 @@ html.lang-ur body,
   font-family: var(--font-urdu);
   line-height: 2.1;
   letter-spacing: normal !important;
-  word-spacing: 0.08em;
-}
-
-@media (max-width: 480px) {
-  html[lang="ur"],
-  html.lang-ur,
-  [dir="rtl"],
-  html[lang="ur"] body,
-  html.lang-ur body,
-  [dir="rtl"] body {
-    word-spacing: 0.04em;
-  }
+  word-spacing: 0.14em;
 }
 
 /* Disallow letter-spacing / tracking on Urdu to preserve cursive word shaping */
@@ -414,7 +403,6 @@ html.lang-ur [class*="tracking-"],
   padding-block: 0.65rem;
   line-height: 2 !important;
   white-space: normal !important;
-  word-spacing: normal;
   overflow: visible;
   text-overflow: clip;
 }
@@ -430,7 +418,6 @@ html.lang-ur [class*="tracking-"],
   word-break: normal;
   overflow-wrap: normal;
   letter-spacing: normal;
-  word-spacing: normal;
   line-height: 2.2;
 }
 
@@ -463,6 +450,43 @@ html[lang="ur"] select,
 [dir="rtl"] button {
   font-family: var(--font-urdu);
   min-height: 2.5rem;
+}
+
+/* Make small Urdu copy easier to read without changing headings or button text. */
+html[lang="ur"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).text-xs,
+html.lang-ur :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).text-xs,
+[dir="rtl"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).text-xs,
+html[lang="ur"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).prose-xs,
+html.lang-ur :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).prose-xs,
+[dir="rtl"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6)).prose-xs {
+  font-size: 0.8125rem;
+  line-height: 1.8;
+}
+
+html[lang="ur"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[11px]"],
+html.lang-ur :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[11px]"],
+[dir="rtl"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[11px]"] {
+  font-size: 0.75rem;
+  line-height: 1.8;
+}
+
+html[lang="ur"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[10px]"],
+html.lang-ur :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[10px]"],
+[dir="rtl"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[10px]"] {
+  font-size: 0.6875rem;
+  line-height: 1.8;
+}
+
+html[lang="ur"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[9px]"],
+html.lang-ur :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[9px]"],
+[dir="rtl"] :where(:not(button, button *, h1, h2, h3, h4, h5, h6))[class~="text-[9px]"] {
+  font-size: 0.625rem;
+  line-height: 1.8;
+}
+
+html[lang="ur"] .urdu-scenario-chip {
+  font-size: 0.875rem;
+  line-height: 1.8;
 }
 
 /* Exclusions: Technical Latin terms (AI, PDF, Google, Email, Password, URLs), code blocks, passwords, emails */

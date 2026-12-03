@@ -240,6 +240,7 @@ export const ur: TranslationSchema = {
     targetedChallenge: "دوسرے مرحلے کا چیلنج",
     finalPosition: "حتمی مؤقف",
     evidenceAndSources: "شواہد اور ذرائع",
+    attachedDocuments: "منسلک دستاویزات",
     extractedDocumentEvidence: "دستاویز سے اخذ کردہ شواہد",
     grounded: "ذرائع سے تائید شدہ",
     unverified: "غیر تصدیق شدہ",
